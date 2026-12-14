@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Білім-Инновация лицейі — Қостанай</title>
+  <meta name="description" content="Қостанайдағы Білім-Инновация лицей-интернаты: лицейдің 3D моделі, мектеп өмірі, ұстаздар және түсу туралы ақпарат.">
+  <meta property="og:title" content="Білім-Инновация лицейі — Қостанай">
+  <meta property="og:description" content="Қостанайдағы Білім-Инновация лицей-интернаты: лицейдің 3D моделі, мектеп өмірі, ұстаздар және түсу туралы ақпарат.">
+  <meta property="og:image" content="images/gallery/school.jpg">
+  <meta name="theme-color" content="#1b1e25">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Мазмұнға өту</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">
+      <span class="brand-badge"><img src="images/logo.png" alt=""></span>
+      <span><span class="brand-name">Білім-Инновация</span><br><span class="brand-city">Лицей-интернаты · Қостанай</span></span>
+    </a>
+    <button class="nav-toggle" aria-label="Мәзір" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+    <ul class="nav" id="nav">
+      <li><a href="index.html">Басты бет</a></li>
+      <li><a href="about.html">Лицей туралы</a></li>
+      <li><a href="life.html">Мектеп өмірі</a></li>
+      <li><a href="teachers.html">Ұстаздар</a></li>
+      <li><a href="gallery.html">Галерея</a></li>
+      <li><a href="contacts.html">Байланыс</a></li>
+      <li><a class="nav-cta" href="admission.html">Түсу</a></li>
+    </ul>
+  </div>
+</header>
+<main id="main">
+<section class="campus" aria-label="Лицейдің 3D моделі">
+  <div id="campus-canvas"></div>
+  <div class="campus-tip" id="campus-tip" hidden></div>
+
+  <div class="campus-hud glass" aria-live="polite">
+    <div class="time" id="hud-time">--:--</div>
+    <div class="row" id="hud-date"></div>
+    <div class="row" id="hud-phase"></div>
+    <div class="row" id="hud-weather"></div>
+    <div class="mode" id="hud-mode">Қостанай уақыты · нақты</div>
+  </div>
+
+  <button class="chip panel-toggle glass" aria-expanded="false" aria-controls="campus-panel">⚙ Уақыт, мезгіл, ракурс</button>
+  <div class="campus-panel glass" id="campus-panel">
+    <h2>Ракурс</h2>
+    <div class="chips">
+      <button class="chip" data-view="overview">🌐 Жалпы</button>
+      <button class="chip" data-view="entrance">🚪 Кіреберіс</button>
+      <button class="chip" data-view="dormitory">🏢 Жатақхана</button>
+      <button class="chip" data-view="sport">⚽ Спорт алаңдары</button>
+      <button class="chip" data-view="park">🌳 Саябақ</button>
+      <button class="chip" data-view="satellite">🛰️ Жоғарыдан</button>
+    </div>
+    <h2><label for="time-slider">Тәулік уақыты</label></h2>
+    <input type="range" id="time-slider" min="0" max="23.99" step="0.25" value="12">
+    <h2>Жыл мезгілі</h2>
+    <div class="chips">
+      <button class="chip" data-season="">Нақты</button>
+      <button class="chip" data-season="winter">❄️ Қыс</button>
+      <button class="chip" data-season="spring">🌱 Көктем</button>
+      <button class="chip" data-season="summer">☀️ Жаз</button>
+      <button class="chip" data-season="autumn">🍂 Күз</button>
+    </div>
+    <button class="btn btn-light live" id="env-live">⟲ Қазіргі уақытқа қайту</button>
+  </div>
+
+  <div class="campus-info glass" id="campus-info" hidden>
+    <button class="close" data-info-close aria-label="Жабу">✕</button>
+    <img data-info-img alt="" hidden>
+    <div class="body">
+      <h3 data-info-title></h3>
+      <p data-info-text></p>
+      <a data-info-link href="#">Толығырақ →</a>
+    </div>
+  </div>
+
+  <div class="campus-intro glass">
+    <span class="eyebrow">Қостанай · Лицей-интернат</span>
+    <h1>Білім-Инновация лицейі</h1>
+    <p>Дарынды балаларға арналған тегін лицей-интернат: сапалы білім, үш тілде оқыту, олимпиадалық дәстүр және жайлы жатақхана.</p>
+    <p class="no-webgl-msg">Сіздің браузеріңіз 3D көріністі қолдамайды — суретте лицейдің басты кіреберісі.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="admission.html">Түсу туралы</a>
+      <a class="btn btn-light" href="life.html">Мектеп өмірі</a>
+    </div>
+  </div>
+  <div class="campus-hint">Тышқанмен айналдырыңыз · ғимаратты басып, ол туралы біліңіз</div>
+</section>
+
+<section class="section-dark" style="padding:40px 0">
+  <div class="container stats">
+    <div class="stat"><b>30+</b><span>жыл — «Білім-Инновация» желісі</span></div>
+    <div class="stat"><b>1000+</b><span>түлек</span></div>
+    <div class="stat"><b>99%</b><span>түлек ЖОО-ға түседі</span></div>
+    <div class="stat"><b>30+</b><span>педагог</span></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container split">
+    <img src="images/gallery/i-love-bil.jpg" alt="«I love BIL» белгісі лицей аумағында" loading="lazy">
+    <div>
+      <span class="eyebrow">Лицей туралы</span>
+      <h2>Біз кімбіз</h2>
+      <p>Қостанайдағы «Білім-Инновация» лицейі — «Білім-Инновация» халықаралық қоғамдық қорының мамандандырылған мектептер желісінің бөлігі. Біз әр оқушы өз әлеуетін аша алатын орта құрамыз.</p>
+      <p>Миссиямыз — сапалы білім, көптілділік, олимпиадалық қозғалыс және құндылыққа негізделген тәрбие арқылы жан-жақты дамыған тұлға қалыптастыру.</p>
+      <a class="btn btn-ghost" href="about.html">Толығырақ</a>
+    </div>
+  </div>
+</section>
+
+<section class="section section-soft">
+  <div class="container">
+    <div class="section-head"><span class="eyebrow">Мектеп өмірі</span><h2>Сабақтан тыс та қызық</h2><p class="lead">Олимпиадалар, спорт, үйірмелер және бір үлкен отбасы сияқты жатақхана.</p></div>
+    <div class="grid grid-3">
+      <a class="card card-img" href="life.html#olympiad"><img src="images/gallery/medals.jpg" alt="Олимпиада медальдары" loading="lazy"><div class="card-body"><h3>Олимпиадалар</h3><p>Оқушыларымыз жыл сайын облыстық, республикалық және халықаралық олимпиадаларда жүлделі орындар алады.</p></div></a>
+      <a class="card card-img" href="life.html#sport"><img src="images/gallery/football.jpg" alt="Лицей футбол командасы" loading="lazy"><div class="card-body"><h3>Спорт</h3><p>Футбол, баскетбол, волейбол алаңдары және лицей құрамасы.</p></div></a>
+      <a class="card card-img" href="life.html#dorm"><img src="images/gallery/teachers-day.jpg" alt="Лицей оқушылары мен ұстаздары" loading="lazy"><div class="card-body"><h3>Жатақхана және қолдау</h3><p>Әр оқушыға жатақхана, тәулігіне алты рет тамақ, психолог пен тәлімгер.</p></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head"><span class="eyebrow">Ұжым</span><h2>Лицей басшылығы</h2></div>
+    <div class="people">
+      <article class="person"><img src="images/teachers/Sadyrbayev_Darkhan.jpg" alt="Садырбаев Дархан" loading="lazy" width="480" height="600"><div><b>Садырбаев Дархан</b><span>Директор</span></div></article>
+      <article class="person"><img src="images/teachers/Beksultanova_Raushan.jpg" alt="Бексұлтанова Раушан" loading="lazy" width="480" height="600"><div><b>Бексұлтанова Раушан</b><span>Директордың оқу ісі жөніндегі орынбасары</span></div></article>
+      <article class="person"><img src="images/teachers/Ergashbayev_Zhasur.jpg" alt="Ергашбаев Жасур" loading="lazy" width="480" height="600"><div><b>Ергашбаев Жасур</b><span>Директордың білім беру жөніндегі орынбасары</span></div></article>
+      <article class="person"><img src="images/teachers/Eserkepov_Erlan.jpg" alt="Есеркепов Ерлан" loading="lazy" width="480" height="600"><div><b>Есеркепов Ерлан</b><span>Бейіндік оқыту жөніндегі орынбасар</span></div></article>
+    </div>
+    <p style="margin-top:24px"><a class="btn btn-ghost" href="teachers.html">Барлық ұстаздар</a></p>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="cta">
+      <div><h2>Біздің отбасымызға қосылғыңыз келе ме?</h2><p>Түсу емтиханы, құжаттар және мерзімдер туралы толық ақпарат.</p></div>
+      <a class="btn" href="admission.html">Түсу туралы →</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="index.html">
+          <span class="brand-badge"><img src="images/logo.png" alt=""></span>
+          <span><span class="brand-name">Білім-Инновация</span><br><span class="brand-city">Лицей-интернаты · Қостанай</span></span>
+        </a>
+        <p>Ортақ жарқын болашақ үшін сапалы білім және саналы тәрбие.</p>
+      </div>
+      <div>
+        <h4>Сайт</h4>
+        <ul>
+          <li><a href="about.html">Лицей туралы</a></li>
+          <li><a href="life.html">Мектеп өмірі</a></li>
+          <li><a href="teachers.html">Ұстаздар</a></li>
+          <li><a href="admission.html">Түсу</a></li>
+          <li><a href="gallery.html">Галерея</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Байланыс</h4>
+        <ul>
+          <li><a href="https://2gis.kz/kostanaj/firm/70000001035018317" target="_blank" rel="noopener">Қостанай қ., Қобыланды батыр даңғылы, 31</a></li>
+          <li><a href="tel:+77066004546">+7 706 600 45 46</a></li>
+          <li>Дс–Жм: 09:00–18:00</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Әлеуметтік желі</h4>
+        <ul>
+          <li><a href="https://www.instagram.com/bil.qostanay/" target="_blank" rel="noopener">Instagram · @bil.qostanay</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom"><span>© <span data-year>2026</span> Білім-Инновация лицей-интернаты, Қостанай</span><span>«Білім-Инновация» ХҚҚ</span></div>
+  </div>
+</footer>
+<script src="js/main.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="js/campus.js"></script>
+<script>BILCampus.init(document.getElementById("campus-canvas"));</script>
+</body>
+</html>
