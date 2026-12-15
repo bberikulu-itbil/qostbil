@@ -37,25 +37,17 @@
   <div id="campus-canvas"></div>
   <div class="campus-tip" id="campus-tip" hidden></div>
 
-  <div class="campus-hud glass" aria-live="polite">
-    <div class="time" id="hud-time">--:--</div>
-    <div class="row" id="hud-date"></div>
-    <div class="row" id="hud-phase"></div>
-    <div class="row" id="hud-weather"></div>
-    <div class="mode" id="hud-mode">Қостанай уақыты · нақты</div>
-  </div>
-
-  <button class="chip panel-toggle glass" aria-expanded="false" aria-controls="campus-panel">⚙ Уақыт, мезгіл, ракурс</button>
-  <div class="campus-panel glass" id="campus-panel">
-    <h2>Ракурс</h2>
-    <div class="chips">
-      <button class="chip" data-view="overview">🌐 Жалпы</button>
-      <button class="chip" data-view="entrance">🚪 Кіреберіс</button>
-      <button class="chip" data-view="dormitory">🏢 Жатақхана</button>
-      <button class="chip" data-view="sport">⚽ Спорт алаңдары</button>
-      <button class="chip" data-view="park">🌳 Саябақ</button>
-      <button class="chip" data-view="satellite">🛰️ Жоғарыдан</button>
+  <div class="campus-toolbar">
+    <div class="view-switch glass" role="group" aria-label="Ракурс">
+      <button type="button" data-view-step="-1" aria-label="Алдыңғы ракурс">‹</button>
+      <span id="view-name" aria-live="polite">Жалпы көрініс</span>
+      <button type="button" data-view-step="1" aria-label="Келесі ракурс">›</button>
     </div>
+    <button type="button" class="chip glass" id="btn-daynight">🌙 Түн</button>
+    <button type="button" class="chip glass panel-toggle" aria-expanded="false" aria-controls="campus-panel" aria-label="Уақыт пен мезгіл">⚙</button>
+    <button type="button" class="chip glass" id="env-live" hidden>⟲ Нақты уақыт</button>
+  </div>
+  <div class="campus-panel glass" id="campus-panel">
     <h2><label for="time-slider">Тәулік уақыты</label></h2>
     <input type="range" id="time-slider" min="0" max="23.99" step="0.25" value="12">
     <h2>Жыл мезгілі</h2>
@@ -66,7 +58,6 @@
       <button class="chip" data-season="summer">☀️ Жаз</button>
       <button class="chip" data-season="autumn">🍂 Күз</button>
     </div>
-    <button class="btn btn-light live" id="env-live">⟲ Қазіргі уақытқа қайту</button>
   </div>
 
   <div class="campus-info glass" id="campus-info" hidden>
