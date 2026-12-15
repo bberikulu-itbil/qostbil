@@ -184,9 +184,9 @@ function createMaterials() {
     mats.plazaTile = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
 
     // Sports courts materials
-    mats.basketballCourt = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.6 }); // Terracotta acrylic
-    mats.basketballKey = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 });   // Blue key
-    mats.volleyballCourt = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 });  // Blue sports court
+    mats.basketballCourt = new THREE.MeshStandardMaterial({ color: 0x75685c, roughness: 0.95 }); // old, faded asphalt
+    mats.basketballKey = new THREE.MeshStandardMaterial({ color: 0x6f7f95, roughness: 0.95 });   // faded key
+    mats.volleyballCourt = new THREE.MeshStandardMaterial({ color: 0x6d7570, roughness: 0.95 });  // old asphalt court
 
     // Cladding & Architecture
     mats.graphiteBlack = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.35, metalness: 0.2 });
@@ -295,7 +295,9 @@ function buildTerritoryAndRoadways() {
     // Qobylandy batyr avenue (from the user's road plan): service lane with the bus bay,
     // westbound carriageway next to the campus, median, eastbound carriageway.
     flat(mats.highwayAsphalt, -380, 380, 59.5, 84, 0.015);
-    flat(mats.highwayAsphalt, -120, 22, 52, 57, 0.015);
+    flat(mats.highwayAsphalt, -20, 20, 52.25, 55.75, 0.015);   // bus bay by the stop
+    createWalkwaySegment(-20, 54, -44, 60.5, 3.5, mats.highwayAsphalt);
+    createWalkwaySegment(20, 54, 30, 60.5, 3.5, mats.highwayAsphalt);
     for (let x = -375; x < 375; x += 8) {
         for (const lz of [64, 68, 76.5, 80]) flat(whiteLineMat, x, x + 4.5, lz - 0.12, lz + 0.12, 0.05);
     }
@@ -810,6 +812,7 @@ function createFootballGroup() {
 
     createFootballGoal(grp, -hw, 0, 0, Math.PI / 2);
     createFootballGoal(grp, hw, 0, 0, -Math.PI / 2);
+    createSportsFence(grp, w + 1, d + 3, 4);
 
     return grp;
 }
@@ -890,7 +893,6 @@ function createBasketballGroup() {
     createBasketballHoop(grp, hw - 1.2, 0, 0, -Math.PI / 2);
 
     // High Chainlink Fence enclosure
-    createSportsFence(grp, w + 2, d + 2, 3.4);
 
     return grp;
 }
@@ -985,7 +987,6 @@ function createVolleyballGroup() {
     topBand.position.set(0, 2.45, 0);
     grp.add(topBand);
 
-    createSportsFence(grp, w + 2, d + 2, 3.4);
 
     return grp;
 }
@@ -1474,15 +1475,15 @@ function buildOutdoorGymMachines(group, x, y, z) {
     group.add(gym);
 }
 
-function createWalkwaySegment(x1, z1, x2, z2, width) {
+function createWalkwaySegment(x1, z1, x2, z2, width, mat = mats.concrete) {
     const dx = x2 - x1, dz = z2 - z1;
     const length = Math.sqrt(dx * dx + dz * dz);
     const angle = Math.atan2(dx, dz);
 
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(width, length), mats.concrete);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(width, length), mat);
     path.rotation.x = -Math.PI / 2;
     path.rotation.z = -angle;
-    path.position.set((x1 + x2) / 2, 0.035, (z1 + z2) / 2);
+    path.position.set((x1 + x2) / 2, mat === mats.concrete ? 0.035 : 0.016, (z1 + z2) / 2);
     path.receiveShadow = true;
     scene.add(path);
 }
@@ -1519,44 +1520,51 @@ function createCanopyTextSign(group, x, y, z, width, height) {
 // PERIMETER FENCE & FLORA
 // =========================================================================
 function buildFenceAndPerimeter() {
-    const fenceGroup = new THREE.Group();
-    const minX = -104, maxX = 100, minZ = -56, maxZ = 50;
+    const minX = -104, maxX = 100, minZ = -56, maxZ = 50, H = 2.0, STEP = 2.5;
+    // One panel = 2.5 m: vertical bars with a top and bottom rail, drawn once and repeated
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 8; i++) g.fillRect(i * 16 + 6, 4, 4, 124);
+    g.fillRect(0, 10, 128, 6);
+    g.fillRect(0, 108, 128, 6);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearFilter; // mipmaps would blur the thin bars away at a distance
+    tex.generateMipmaps = false;
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x2f4a3c, map: tex, alphaMap: tex, alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x24392e, metalness: 0.4, roughness: 0.5 });
+    const postGeo = new THREE.BoxGeometry(0.14, H + 0.2, 0.14);
 
     function addFenceRun(x1, z1, x2, z2) {
-        const dx = x2 - x1, dz = z2 - z1;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        const count = Math.floor(dist / 3.8);
-        const ang = Math.atan2(dx, dz);
-
-        for (let i = 0; i <= count; i++) {
-            const t = i / count;
-            const px = x1 + dx * t, pz = z1 + dz * t;
-
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), mats.metalFence);
-            post.position.set(px, 1.1, pz);
-            post.castShadow = true;
-            fenceGroup.add(post);
-
-            if (i < count) {
-                for (let ry of [0.6, 1.2, 1.8]) {
-                    const rail = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.05, 0.05), mats.metalFence);
-                    rail.rotation.y = ang + Math.PI / 2;
-                    rail.position.set(px + (dx / count) * 0.5, ry, pz + (dz / count) * 0.5);
-                    fenceGroup.add(rail);
-                }
-            }
+        const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+        const t = tex.clone();
+        t.needsUpdate = true;
+        t.minFilter = THREE.LinearFilter;
+        t.generateMipmaps = false;
+        t.repeat.set(len / STEP, 1);
+        const m = panelMat.clone();
+        m.map = m.alphaMap = t;
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, H), m);
+        panel.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2);
+        panel.rotation.y = -Math.atan2(dz, dx);
+        panel.castShadow = true;
+        scene.add(panel);
+        const n = Math.round(len / STEP);
+        for (let i = 0; i <= n; i++) {
+            const post = new THREE.Mesh(postGeo, postMat);
+            post.position.set(x1 + dx * i / n, (H + 0.2) / 2, z1 + dz * i / n);
+            scene.add(post);
         }
     }
 
     addFenceRun(minX, minZ, maxX, minZ);
     addFenceRun(minX, minZ, minX, maxZ);
     addFenceRun(maxX, minZ, maxX, maxZ);
-
     addFenceRun(minX, maxZ, -52, maxZ);
     addFenceRun(-42, maxZ, 39, maxZ);
     addFenceRun(52, maxZ, maxX, maxZ);
-
-    scene.add(fenceGroup);
 }
 
 function buildCampusTreesAndFlora() {
@@ -2178,6 +2186,8 @@ function buildNeighborhood() {
 // =========================================================================
 const movers = [];
 const people = [];
+const players = [];
+let ball = null, bus = null;
 
 function buildLife() {
     // Traffic: westbound lanes next to the campus (z 62, 66), eastbound across the median (z 78, 82)
@@ -2190,9 +2200,11 @@ function buildLife() {
 
     // Students (navy uniform) and passers-by on the pavement
     const routes = [
-        [[30, 22], [-8, 22], [-40, 22], [-45, 12], [-45, 5.5]],       // dormitory -> main entrance
-        [[60, 22], [-3.5, 22], [-3.5, 0], [25, 0], [25, -7]],         // dormitory -> football pitch
-        [[-42, 22], [0, 22], [0, 34], [-36, 34], [-42, 22]],          // front lawn loop
+        [[30, 21], [-8, 22], [-40, 22], [-45, 12], [-45, 5.5]],       // dormitory <-> main entrance
+        [[55, 21], [-3.5, 22], [-15, 21], [-18, 20.5]],               // dormitory <-> block 2
+        [[-45, 5.5], [-47, 14], [-47, 50.6], [-20, 50.6], [-9, 50.6]], // school -> out through the gate -> bus stop
+        [[45, 21], [45.5, 24], [45.5, 50.6], [54.5, 50.6], [54.5, 86], [70, 86]], // dormitory -> east gate -> across the avenue
+        [[60, 22], [-3.5, 22], [-3.5, 0], [25, 0], [25, -7]],         // dormitory <-> football pitch
         [[-64, 14], [-82, 14], [-82, 28], [-64, 28], [-64, 14]],      // park around the gazebo
         [[-200, 50.6], [200, 50.6]],                                  // pavement along the avenue
         [[200, 86], [-200, 86]]
@@ -2201,13 +2213,34 @@ function buildLife() {
     const coat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 });
     const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48f, roughness: 0.8 });
     const legs = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
-    for (let i = 0; i < 26; i++) {
-        const r = i % routes.length, street = r >= 4;
+    for (let i = 0; i < 34; i++) {
+        const r = i % routes.length, street = r >= 6;
         const p = makePerson(street ? coat : body, skin, legs);
         const pts = routes[r].map(([x, z]) => new THREE.Vector3(x + (Math.random() - 0.5) * 1.4, 0, z + (Math.random() - 0.5) * 1.4));
         people.push({ obj: p, pts, len: pathLength(pts), s: Math.random() * 400, speed: 1.1 + Math.random() * 0.5, dir: Math.random() < 0.5 ? 1 : -1, campus: !street });
         scene.add(p);
     }
+
+    // Pupils playing football: two teams chase the ball around the pitch (x 9..47, z -25..-7)
+    const kits = [0xdc2626, 0x2563eb].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+    ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), mats.whiteTrim);
+    ball.position.set(28, 0.22, -16);
+    ball.userData.to = new THREE.Vector3(28, 0.22, -16);
+    scene.add(ball);
+    for (let i = 0; i < 10; i++) {
+        const p = makePerson(kits[i % 2], skin, legs);
+        p.position.set(12 + Math.random() * 32, 0, -24 + Math.random() * 16);
+        p.userData.home = p.position.clone();
+        p.userData.speed = 3 + Math.random() * 1.5;
+        players.push(p);
+        scene.add(p);
+    }
+
+    // City bus: westbound, pulls into the bay, waits at the stop, rejoins the avenue
+    bus = createBus();
+    const bp = [[380, 62], [30, 62], [20, 54], [-6, 54], [-20, 54], [-44, 61.5], [-380, 62]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    bus.userData = { pts: bp, len: pathLength(bp), s: 0, stopAt: 350 + Math.hypot(10, 8) + 26, wait: 0 };
+    scene.add(bus);
 
     // Clouds
     for (let i = 0; i < 9; i++) {
@@ -2221,6 +2254,33 @@ function buildLife() {
         clouds.push(c);
         scene.add(c);
     }
+}
+
+function createBus() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.9, 11), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    body.position.y = 1.85;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.5, 11.02), mats.kppBlueRoof);
+    stripe.position.y = 1.0;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.56, 1.0, 9.6), mats.glass);
+    win.position.set(0, 2.45, -0.4);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 0.06), mats.glass);
+    front.position.set(0, 2.3, 5.51);
+    g.add(body, stripe, win, front);
+    const wGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12);
+    wGeo.rotateZ(Math.PI / 2);
+    for (const wx of [-1.15, 1.15]) for (const wz of [-3.5, 3.5]) {
+        const w = new THREE.Mesh(wGeo, mats.metalFence);
+        w.position.set(wx, 0.5, wz);
+        g.add(w);
+    }
+    for (const hx of [-0.8, 0.8]) {
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.06), mats.headlight);
+        head.position.set(hx, 0.9, 5.52);
+        g.add(head);
+    }
+    g.traverse(o => { o.castShadow = true; });
+    return g;
 }
 
 function makePerson(torsoMat, skinMat, legMat) {
@@ -2294,6 +2354,50 @@ function updateLife(dt, t) {
         p.obj.userData.legs[0].rotation.x = swing;
         p.obj.userData.legs[1].rotation.x = -swing;
     });
+
+    // Football: on the pitch in daylight after lessons start
+    const play = h >= 9 && h < 20;
+    ball.visible = play;
+    players.forEach((p, i) => {
+        p.visible = play;
+        if (!play) return;
+        // the two nearest-to-ball players chase it, the rest drift back towards their spot
+        const target = i % 5 < 2 ? ball.position : tmpV.copy(p.userData.home).lerp(ball.position, 0.35);
+        const dx = target.x - p.position.x, dz = target.z - p.position.z, d = Math.hypot(dx, dz);
+        if (d > 0.6) {
+            const v = Math.min(d, p.userData.speed * dt);
+            p.position.x += dx / d * v;
+            p.position.z += dz / d * v;
+            p.rotation.y = Math.atan2(dx, dz);
+            const swing = Math.sin(t * 12 + i) * 0.7;
+            p.userData.legs[0].rotation.x = swing;
+            p.userData.legs[1].rotation.x = -swing;
+        } else if (i % 5 < 2 && ball.position.distanceTo(ball.userData.to) < 0.5) {
+            ball.userData.to.set(10 + Math.random() * 36, 0.22, -24 + Math.random() * 16); // kick
+        }
+    });
+    if (play) {
+        const bt = ball.userData.to, bdx = bt.x - ball.position.x, bdz = bt.z - ball.position.z, bd = Math.hypot(bdx, bdz);
+        if (bd > 0.05) {
+            const v = Math.min(bd, (2 + bd) * dt);
+            ball.position.x += bdx / bd * v;
+            ball.position.z += bdz / bd * v;
+            ball.rotation.x += v / 0.22;
+        }
+    }
+
+    // Bus: waits 8 s at the stop, then drives on; the route loops
+    const bu = bus.userData;
+    if (bu.wait > 0) bu.wait -= dt;
+    else {
+        const before = bu.s;
+        bu.s += 11 * dt;
+        if (before < bu.stopAt && bu.s >= bu.stopAt) { bu.s = bu.stopAt; bu.wait = 8; }
+        if (bu.s > bu.len) bu.s = 0;
+    }
+    const at = pointAt(bu.pts, bu.s, tmpV);
+    bus.position.copy(at.pos);
+    bus.rotation.y = Math.atan2(at.to.x - at.from.x, at.to.z - at.from.z);
 
     const below = camera.position.y < 100; // clouds would block the top-down views
     clouds.forEach(c => {
