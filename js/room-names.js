@@ -1,4 +1,26 @@
 // Room names shown in the 3D rooms view. Rooms have temporary numbers (T101, T102 ...) traced from
-// the floor plans; write the real number or name here, e.g. 'T102': '123',
+// the floor plans; write the real number or name here, e.g. 'T102': '123'. An empty name hides the label.
 window.BIL_ROOM_NAMES = {
+    // 1st floor, block 1
+    'T101': 'Баспалдақ',
+    'T102': 'Ас дайындайтын бөлме',
+    'T103': 'Ас дайындайтын бөлме',
+    'T104': 'Мұғалімдер асханасы (кухня)',
+    'T105': 'Мұғалімдер асханасы',
+    'T107': 'Ас дайындайтын бөлме',
+    'T108': 'Ас дайындайтын бөлме',
+    'T111': 'Оқушылар асханасы',
+    'T113': 'Ас дайындайтын бөлме',
+    'T115': 'Ас дайындайтын бөлме',
+    'T116': 'Қол жуатын жер',
+    // 1st floor, connecting block
+    'T121': 'Холл',
+    // 1st floor, block 2
+    'T124': 'Алғашқы әскери дайындық',
+    'T125': 'Кітапхана',
+    'T127': 'Директордың шаруашылық жөніндегі орынбасары',
+    'T140': '',                     // window half of T128, part of T127's office
+    'T128': 'Қызметкерлер дәретханасы (әйелдер)',
+    'T133': 'Тәрбие жөніндегі орынбасар',
+    'T134': 'Оқушылар дәретханасы',
 };

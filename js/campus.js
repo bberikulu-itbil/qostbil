@@ -2169,17 +2169,24 @@ const FLOOR_H = { block1: 5.4, addition: 4.1, block2: 3.875 };
 let roomsGroup = null, roomsFloor = 0;
 
 function makeRoomLabel(text) {
-    const c = document.createElement('canvas'), ctx = c.getContext('2d');
-    ctx.font = 'bold 40px system-ui, sans-serif';
-    c.width = Math.ceil(ctx.measureText(text).width) + 28; c.height = 60;
-    ctx.font = 'bold 40px system-ui, sans-serif';
+    // long names go on two lines, split at the space nearest the middle
+    let lines = [text];
+    if (text.length > 14 && text.includes(' ')) {
+        const mid = text.length / 2, cut = [...text].reduce((best, ch, i) => ch === ' ' && Math.abs(i - mid) < Math.abs(best - mid) ? i : best, -1);
+        lines = [text.slice(0, cut), text.slice(cut + 1)];
+    }
+    const c = document.createElement('canvas'), ctx = c.getContext('2d'), font = 'bold 40px system-ui, sans-serif';
+    ctx.font = font;
+    c.width = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width))) + 28; c.height = 14 + 46 * lines.length;
+    ctx.font = font;
     ctx.fillStyle = 'rgba(20, 32, 60, 0.82)';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 14, 32);
+    lines.forEach((l, i) => ctx.fillText(l, 14, 32 + i * 46));
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-    sp.scale.set(c.width / 60 * 1.1, 1.1, 1);
+    const k = lines.length > 1 ? 0.95 : 1.1;               // two-line labels a little smaller
+    sp.scale.set(c.width / 60 * k, c.height / 60 * k, 1);
     sp.renderOrder = 10;
     return sp;
 }
@@ -2246,7 +2253,9 @@ function showFloor(f) {
         }));
         // labels: temporary number, or the name sent for it (js/room-names.js)
         p.rooms.forEach(r => {
-            const label = makeRoomLabel(names[r.id] || r.id);
+            const name = r.id in names ? names[r.id] : r.id;
+            if (!name) return;
+            const label = makeRoomLabel(name);
             label.position.set(r.x, base + WALL_H + 0.8, r.z);
             g.add(label);
         });

@@ -16,6 +16,22 @@ RES = 10                     # cells per metre
 BAND = 8                     # outer wall band, cells
 SIZE = {'block1': (50, 20), 'addition': (12, 20), 'block2': (14, 55)}
 ORDER = ['block1', 'addition', 'block2']
+# sides that touch the next building: plan gaps there are open passages, not windows (block2's: floors 1-2 only)
+SHARED = {'block1': 'E', 'addition': 'WE', 'block2': 'W'}
+SHARED_Z = {'block2': (-12.5, 7.5)}
+# hand fixes from the school, per floor/building, rects in metres [x0, z0, x1, z1]:
+#   open = take the wall away (the room keeps its own label), wall = add a wall,
+#   door = cut a doorway with a leaf, nodoor = shut a traced doorway with wall
+EDITS = {
+    1: {'block1': {'open': [[12.3, 6.6, 13.4, 9.7]],                 # T116 wash area: open to the hall
+                   'nodoor': [[9.4, 6.2, 10.3, 6.8]]},
+        'block2': {'wall': [[2.8, -11.8, 3.0, -9.1]],                  # T128 split: toilet / deputy's office
+                   'open': [[3.0, -12.3, 6.2, -11.6]],
+                   'nodoor': [[0.6, -12.1, 1.6, -11.5]],
+                   'door': [[-1.0, -10.9, 0.6, -10.0]]}},
+}
+# temporary number held by the room at this point, so hand fixes do not renumber the others
+PIN = {'T128': (1.2, -10.5)}
 # floor -> building -> plan corners TL, TR, BR, BL (pixels)
 CORNERS = {
     1: {'block1': [(45, 333), (797, 343), (797, 627), (42, 617)],
@@ -100,6 +116,10 @@ def to_m(x0, y0, x1, y1, W, D):
     return [round(x0 / RES - W / 2, 2), round(y0 / RES - D / 2, 2), round((x1 - x0) / RES, 2), round((y1 - y0) / RES, 2)]
 
 floors = {}
+try:                                                  # the numbers given out last time
+    OLD = json.loads(open('js/floors.js').read().split('= ', 1)[1].rstrip().rstrip(';'))
+except FileNotFoundError:
+    OLD = {}
 for f, blds in CORNERS.items():
     mask = wall_mask(f'tools/floorplans/floor{f}.png')
     names = []
@@ -124,6 +144,11 @@ for f, blds in CORNERS.items():
         for side, (prof, at) in edges.items():
             for is_wall, a, b in runs_of(prof):
                 gap = b - a
+                zc = ((a + b) / 2) / RES - D / 2
+                shared = side in SHARED.get(name, '') and (f <= 2 if name == 'block2' else True) and \
+                    SHARED_Z.get(name, (-99, 99))[0] < zc < SHARED_Z.get(name, (-99, 99))[1]
+                if not is_wall and shared:
+                    continue                          # passage into the next building
                 if not is_wall and 6 <= gap <= 50:
                     kind = windows
                 elif not is_wall and gap > 50:
@@ -149,10 +174,23 @@ for f, blds in CORNERS.items():
                 doors.append(to_m(x0, y0, x1, y1, W, D))
                 for y, x in comp:
                     closed[y, x] = False
+        ed = EDITS.get(f, {}).get(name, {})
+        cells = lambda r: (slice(max(0, int((r[1] + D / 2) * RES)), int((r[3] + D / 2) * RES)),
+                           slice(max(0, int((r[0] + W / 2) * RES)), int((r[2] + W / 2) * RES)))
+        hit = lambda dr, r: dr[0] < r[2] and dr[0] + dr[2] > r[0] and dr[1] < r[3] and dr[1] + dr[3] > r[1]
+        room_walls = np.zeros_like(closed)
+        for r in ed.get('open', []):
+            closed[cells(r)] = False
+        for r in ed.get('wall', []) + ed.get('nodoor', []):
+            closed[cells(r)] = room_walls[cells(r)] = True
+        doors = [dr for dr in doors if not any(hit(dr, r) for r in ed.get('nodoor', []))]
+        for r in ed.get('door', []):
+            closed[cells(r)] = False
+            doors.append([r[0], r[1], round(r[2] - r[0], 2), round(r[3] - r[1], 2)])
         walls += [to_m(*r, W, D) for r in rects(closed)]
 
         # rooms: what is left between the walls
-        solid = shut | m
+        solid = shut | m | room_walls
         solid[:BAND, :] = solid[-BAND:, :] = True
         solid[:, :BAND] = solid[:, -BAND:] = True
         rooms = []
@@ -160,16 +198,31 @@ for f, blds in CORNERS.items():
             if len(comp) < 250:                       # < 2.5 m2: shafts, cupboards
                 continue
             ys = np.array([p[0] for p in comp]); xs = np.array([p[1] for p in comp])
-            rooms.append({'x': round(xs.mean() / RES - W / 2, 2), 'z': round(ys.mean() / RES - D / 2, 2),
+            rooms.append({'cells': set(comp), 'x': round(xs.mean() / RES - W / 2, 2), 'z': round(ys.mean() / RES - D / 2, 2),
                           'area': round(len(comp) / RES ** 2 * 1.08, 1)})   # 1.08: walls were grown by the filter
+        # keep the numbers the school has already named: pinned points first, then last run's centres
+        marks = [(rid, p) for rid, p in PIN.items() if rid[1] == str(f)] + \
+                [(o['id'], (o['x'], o['z'])) for o in OLD.get(str(f), {}).get(name, {}).get('rooms', [])]
+        for rid, (px, pz) in marks:
+            for r in rooms:
+                if 'id' not in r and (int((pz + D / 2) * RES), int((px + W / 2) * RES)) in r['cells'] and \
+                        all(q.get('id') != rid for q in rooms):
+                    r['id'] = rid
+        for r in rooms:
+            del r['cells']
         floors.setdefault(f, {})[name] = {'walls': walls, 'windows': windows, 'doors': doors, 'rooms': rooms}
         names.append(name)
 
     # temporary numbers, per floor: block 1, then the connecting block, then block 2; back to front, left to right
+    used = {r['id'] for name in names for r in floors[f][name]['rooms'] if 'id' in r}
     n = 0
     for name in names:
         for r in sorted(floors[f][name]['rooms'], key=lambda r: (round(r['z'] / 3), r['x'])):
+            if 'id' in r:
+                continue
             n += 1
+            while f'T{f}{n:02d}' in used:
+                n += 1
             r['id'] = f'T{f}{n:02d}'
         b = floors[f][name]
         print(f"floor {f} {name}: {len(b['walls'])} walls, {len(b['windows'])} windows, {len(b['doors'])} doors, {len(b['rooms'])} rooms")
