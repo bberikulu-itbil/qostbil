@@ -72,33 +72,33 @@ const campusConfig = {
     },
     dormitory: {
         name: "5. Жатақхана (78×16м, 5 қабат)",
-        posX: 42,
+        posX: 44,
         posZ: 12,
         rotY: 0,
         width: 78,
         depth: 16,
         height: 18.5,
-        default: { posX: 42, posZ: 12, rotY: 0 }
+        default: { posX: 44, posZ: 12, rotY: 0 }
     },
     football: {
         name: "6. Футбол алаңы (40×20м)",
-        posX: 28,
+        posX: 30,
         posZ: -16,
         rotY: 0,
         width: 40,
         depth: 20,
         height: 2.2,
-        default: { posX: 28, posZ: -16, rotY: 0 }
+        default: { posX: 30, posZ: -16, rotY: 0 }
     },
     workout: {
         name: "7. ТРЕНАЖЕР аймағы (10×20м)",
-        posX: 3,
+        posX: 4,
         posZ: -16,
         rotY: 0,
         width: 10,
         depth: 20,
         height: 2.6,
-        default: { posX: 3, posZ: -16, rotY: 0 }
+        default: { posX: 4, posZ: -16, rotY: 0 }
     },
     basketball: {
         name: "8. Баскетбол алаңы (28м × 15м)",
@@ -132,13 +132,13 @@ const campusConfig = {
     },
     oct_gazebo: {
         name: "11. Сегіз қырлы беседка (Саябақ)",
-        posX: -73,
-        posZ: 21,
+        posX: -73.5,
+        posZ: 22,
         rotY: 0,
         width: 7.5,
         depth: 7.5,
         height: 4.2,
-        default: { posX: -73, posZ: 21, rotY: 0 }
+        default: { posX: -73.5, posZ: 22, rotY: 0 }
     },
     rect_gazebo: {
         name: "12. Төртбұрышты күрке (Алаң мен Жатақхана арасы)",
@@ -163,12 +163,12 @@ const campusConfig = {
     kpp: {
         name: "14. КПП күзет үйшігі және шлагбаум",
         posX: -54.5,
-        posZ: 44,
+        posZ: 41,
         rotY: 0,
         width: 4.0,
         depth: 4.0,
         height: 4.8,
-        default: { posX: -54.5, posZ: 44, rotY: 0 }
+        default: { posX: -54.5, posZ: 41, rotY: 0 }
     }
 };
 
@@ -268,11 +268,15 @@ function createMaterials() {
 // =========================================================================
 // 1. TERRITORY BASE & CORRECT SATELLITE ROADWAYS
 // =========================================================================
+// Roads and footpaths are traced from the user's road plan (tools/road-plan.png, 4.5 px/m)
+// by tools/plan_ground.py into two masks laid on the ground 1:1.
+const PLAN_GROUND = { x0: -106.56, x1: 100.56, z0: -58.06, z1: 95.28 };
+
 function buildTerritoryAndRoadways() {
-    // Campus ground: x -104..100, z -56..50
-    const terr = new THREE.Mesh(new THREE.PlaneGeometry(204, 106), mats.grass);
+    // Campus ground inside the fence: x -105.5..100, z -56.5..44.6
+    const terr = new THREE.Mesh(new THREE.PlaneGeometry(205.5, 101.1), mats.grass);
     terr.rotation.x = -Math.PI / 2;
-    terr.position.set(-2, 0, -3);
+    terr.position.set(-2.75, 0, -5.95);
     terr.receiveShadow = true;
     scene.add(terr);
 
@@ -290,46 +294,33 @@ function buildTerritoryAndRoadways() {
         scene.add(m);
         return m;
     };
+
+    // The plan itself: asphalt where it draws roads, concrete where it draws footpaths and pavements
+    const G = PLAN_GROUND, loader = new THREE.TextureLoader();
+    [['images/ground-road.png', mats.asphalt, 0.02], ['images/ground-walk.png', mats.concrete, 0.03]].forEach(([src, base, y]) => {
+        const m = base.clone();
+        m.alphaMap = loader.load(src);
+        m.alphaTest = 0.5;
+        flat(m, G.x0, G.x1, G.z0, G.z1, y);
+    });
+
+    // The avenue continues past the plan's edges, with the same cross-section
+    for (const [xa, xb] of [[-380, G.x0], [G.x1, 380]]) {
+        flat(mats.asphalt, xa, xb, 57.7, 59.7);   // bus lane
+        flat(mats.asphalt, xa, xb, 60.8, 71.7);   // westbound
+        flat(mats.asphalt, xa, xb, 76.4, 84.6);   // eastbound
+        flat(mats.concrete, xa, xb, 85, 87.5);    // far pavement
+    }
+    flat(mats.asphalt, G.x1, 380, 49.3, 53.1);    // service road east of the campus
+    flat(mats.concrete, G.x1, 380, 47.3, 48.9);
+
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-    // Qobylandy batyr avenue (from the user's road plan): service lane with the bus bay,
-    // westbound carriageway next to the campus, median, eastbound carriageway.
-    flat(mats.highwayAsphalt, -380, 380, 59.5, 84, 0.015);
-    flat(mats.highwayAsphalt, -20, 20, 52.25, 55.75, 0.015);   // bus bay by the stop
-    createWalkwaySegment(-20, 54, -44, 60.5, 3.5, mats.highwayAsphalt);
-    createWalkwaySegment(20, 54, 30, 60.5, 3.5, mats.highwayAsphalt);
     for (let x = -375; x < 375; x += 8) {
-        for (const lz of [64, 68, 76.5, 80]) flat(whiteLineMat, x, x + 4.5, lz - 0.12, lz + 0.12, 0.05);
+        if (x > 44 && x < 58) continue;            // zebra crossing (drawn on the plan)
+        for (const lz of [64.4, 68.1, 80.5]) flat(whiteLineMat, x, x + 4.5, lz - 0.12, lz + 0.12, 0.05);
     }
-    const median = new THREE.Mesh(new THREE.BoxGeometry(760, 0.25, 2), mats.curb);
-    median.position.set(0, 0.12, 71.75);
-    scene.add(median);
-    // Zebra crossing in line with the east gate
-    for (let z = 60.2; z < 83.5; z += 1.3) {
-        if (Math.abs(z - 71.75) > 1.2) flat(whiteLineMat, 51.5, 57.5, z, z + 0.6, 0.05);
-    }
-    flat(mats.concrete, -104, 100, 48.25, 51.75);   // pavement along the fence
-    flat(mats.concrete, -380, 380, 84, 88);         // pavement across the avenue
 
-    // Campus roads
-    flat(mats.asphalt, -102, -98, -55, 50);    // west perimeter road
-    flat(mats.asphalt, -102, -28, -55, -51);   // back road
-    flat(mats.asphalt, -98, -43, 5, 8.5);      // drive along the front of block 1
-    flat(mats.asphalt, -51, -25, 5, 24);       // yard in front of the connecting block
-    flat(mats.asphalt, -50.5, -43.5, 24, 52.1, 0.025); // main gate road (KPP)
-    flat(mats.asphalt, -43.5, 100, 20, 24);    // front road past block 2 and the dormitory
-    flat(mats.asphalt, -6, -1.5, -41, 20);     // lane between block 2 and the sports ground
-    flat(mats.asphalt, -1.5, 100, -1.8, 1.8);  // lane between football pitch and dormitory
-    flat(mats.asphalt, 40, 51, 24, 48.25);     // east gate road
-    flat(mats.concrete, 24, 26, -6, -1.8, 0.03); // path from the pitch to the lane
-
-    // Park paths: diagonal to the octagonal gazebo, straight walk along the south
-    createWalkwaySegment(-52, 8.5, -70, 19.5, 2);
-    createWalkwaySegment(-96, 36.7, -51, 36.7, 1.6);
-
-    createCurb(-50.7, 0.04, 38, 0.4, 28);
-    createCurb(-43.3, 0.04, 38, 0.4, 28);
-    buildBusStop(-9, 50.8);
+    buildBusStop(-8.6, 49.6);
 }
 
 function buildBusStop(x, z) {
@@ -1520,7 +1511,7 @@ function createCanopyTextSign(group, x, y, z, width, height) {
 // PERIMETER FENCE & FLORA
 // =========================================================================
 function buildFenceAndPerimeter() {
-    const minX = -104, maxX = 100, minZ = -56, maxZ = 50, H = 2.0, STEP = 2.5;
+    const minX = -105.5, maxX = 100, minZ = -56.5, maxZ = 44.6, H = 2.0, STEP = 2.5;
     // One panel = 2.5 m: vertical bars with a top and bottom rail, drawn once and repeated
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
@@ -1562,30 +1553,22 @@ function buildFenceAndPerimeter() {
     addFenceRun(minX, minZ, maxX, minZ);
     addFenceRun(minX, minZ, minX, maxZ);
     addFenceRun(maxX, minZ, maxX, maxZ);
-    addFenceRun(minX, maxZ, -52, maxZ);
-    addFenceRun(-42, maxZ, 39, maxZ);
-    addFenceRun(52, maxZ, maxX, maxZ);
+    addFenceRun(-99.9, maxZ, -50.9, maxZ);   // gaps: west road, main gate, east gate
+    addFenceRun(-44.4, maxZ, 41.7, maxZ);
+    addFenceRun(52.4, maxZ, maxX, maxZ);
 }
 
 function buildCampusTreesAndFlora() {
-    // Positions from the user's road plan and the autumn satellite photo
-    for (let x = -86; x <= -52; x += 1.2) createSquareBush(x, 0.45, 4);
-    for (let x = 5; x <= 80; x += 1.2) createSquareBush(x, 0.45, 2.8);
+    for (let x = 6; x <= 82; x += 1.2) createSquareBush(x, 0.45, 3.2);   // hedge behind the dormitory
 
-    const tree = type => ([x, z]) => createRealisticTree(x, 0, z, type);
-    // Park around the octagonal gazebo
-    [[-93.5, 8], [-97, 18.5], [-97, 26], [-74.5, 13], [-78, 18], [-78, 23], [-75.5, 28], [-68, 26], [-82, 38.6], [-67, 38.6]].forEach(tree('deciduous'));
-    [[-55.5, 23], [-55.5, 28], [-55.5, 32]].forEach(tree('pine'));
-    [[-60, 46], [-62, 41], [-58.5, 37]].forEach(tree('pine'));            // by the guard post
-    // Behind block 1, grove behind block 2, birches along the lane
-    [[-79, -23], [-64, -23], [-48, -23]].forEach(tree('deciduous'));
-    [[-30, -40], [-24, -44], [-18, -40], [-13, -45], [-28, -47], [-20, -48], [-15, -38]].forEach(tree('deciduous'));
-    [-32, -26, -20, -14, -8].forEach(z => createRealisticTree(-8, 0, z, 'birch'));
-    // Around the football pitch
-    [[9, -29.5], [24, -29.5], [39, -29.5], [13, -3.8], [33, -3.8], [43, -3.8]].forEach(tree('birch'));
-    // Front lawns: deciduous row by the road, pines nearer the avenue
-    [[-30.5, 30], [-20, 30], [-11, 30], [-4, 30], [6, 30], [61, 30], [72.5, 30]].forEach(tree('deciduous'));
-    [[-34.5, 40], [-24.5, 40], [-14.5, 40], [-4, 38.5], [5.5, 38.5], [15, 40], [61, 38]].forEach(tree('pine'));
+    // Trees as drawn on the road plan (printed by tools/plan_ground.py); pines along the gate road and by the avenue
+    const planTrees = [[10.0,-28.9],[25.2,-28.9],[40.5,-28.9],[-64.3,-22.7],[-80.4,-22.7],[-48.0,-22.7],[-7.3,-15.6],[-8.2,-11.6],[-7.3,-7.5],[14.1,-3.5],[29.3,-3.5],[44.6,-3.5],[-68.3,4.7],[-64.2,4.7],[-60.1,4.7],[-56.1,4.6],[-94.8,9.3],[-75.3,16.8],[-98.7,18.9],[-79.4,18.9],[-79.4,24.0],[-56.0,24.9],[-72.3,26.0],[-76.4,27.1],[-99.2,27.1],[-56.1,29.0],[-10.3,31.1],[-3.2,31.1],[65.9,31.1],[6.0,31.1],[75.1,31.1],[-30.6,32.1],[-19.5,32.1],[-56.0,33.1],[-3.2,39.2],[62.9,39.2],[-83.4,40.3],[-68.3,40.3],[-24.6,41.3],[16.1,41.3],[-34.7,41.3],[-14.4,41.3],[6.0,41.3]];
+    planTrees.forEach(([x, z]) => {
+        const type = z > 38 || (x > -57 && x < -55) ? 'pine' : z < -25 || (x > -9 && x < -7) || (z > -5 && z < -2) ? 'birch' : 'deciduous';
+        createRealisticTree(x, 0, z, type);
+    });
+    // Grove behind block 2 (satellite photo; the plan leaves it out)
+    [[-30, -40], [-24, -44], [-18, -40], [-13, -45], [-28, -47], [-20, -48], [-15, -38]].forEach(([x, z]) => createRealisticTree(x, 0, z, 'deciduous'));
 
     createStreetLight(-52, 0, 11);
     createStreetLight(-8, 0, 17);
@@ -1996,7 +1979,7 @@ function updateHud(env, elev) {
 const VIEWS = [
     { name: 'Жалпы көрініс',     pos: [0, 85, 120],    look: [0, 4, 0] },
     { name: 'Басты кіреберіс',   pos: [-45, 9, 30],    look: [-45, 4.2, 3] },
-    { name: 'Даңғыл жақтан',     pos: [-22, 3.4, 72],  look: [-36, 6, 5] },
+    { name: 'Даңғыл жақтан',     pos: [-22, 3.4, 74],  look: [-36, 6, 5] },
     { name: '2-корпус',          pos: [-2, 14, 40],    look: [-18, 8, 0] },
     { name: 'Корпустар арасы',   pos: [-4, 18, 40],    look: [-4, 2, -25] },
     { name: 'Жатақхана',         pos: [44, 28, 46],    look: [42, 10, 12] },
@@ -2190,11 +2173,11 @@ const players = [];
 let ball = null, bus = null;
 
 function buildLife() {
-    // Traffic: westbound lanes next to the campus (z 62, 66), eastbound across the median (z 78, 82)
+    // Traffic: westbound lanes next to the campus (z 62.6, 66.3), eastbound across the median (z 78.5, 82.5)
     const carMats = [mats.carWhite, mats.carRed, mats.carDark, mats.carWhite, mats.slateGrey, mats.carDark];
     for (let i = 0; i < 10; i++) {
         const east = i % 2 === 0;
-        const car = createCar(-360 + i * 72, (east ? 78 : 62) + (i % 4 < 2 ? 0 : 4), carMats[i % carMats.length], east ? Math.PI / 2 : -Math.PI / 2);
+        const car = createCar(-360 + i * 72, east ? (i % 4 < 2 ? 78.5 : 82.5) : (i % 4 < 2 ? 62.6 : 66.3), carMats[i % carMats.length], east ? Math.PI / 2 : -Math.PI / 2);
         movers.push({ obj: car, dir: east ? 1 : -1, speed: 9 + (i * 7 % 5) });
     }
 
@@ -2202,12 +2185,12 @@ function buildLife() {
     const routes = [
         [[30, 21], [-8, 22], [-40, 22], [-45, 12], [-45, 5.5]],       // dormitory <-> main entrance
         [[55, 21], [-3.5, 22], [-15, 21], [-18, 20.5]],               // dormitory <-> block 2
-        [[-45, 5.5], [-47, 14], [-47, 50.6], [-20, 50.6], [-9, 50.6]], // school -> out through the gate -> bus stop
-        [[45, 21], [45.5, 24], [45.5, 50.6], [54.5, 50.6], [54.5, 86], [70, 86]], // dormitory -> east gate -> across the avenue
-        [[60, 22], [-3.5, 22], [-3.5, 0], [25, 0], [25, -7]],         // dormitory <-> football pitch
+        [[-45, 5.5], [-47.6, 14], [-47.6, 47.5], [-20, 47.8], [-9, 48]], // school -> out through the gate -> bus stop
+        [[47, 21], [47, 47.5], [51.5, 47.5], [51.5, 86.2], [70, 86.2]], // dormitory -> east gate -> zebra -> across the avenue
+        [[60, 22], [-3.5, 22], [-3.5, 0], [27, 0], [27, -7]],         // dormitory <-> football pitch
         [[-64, 14], [-82, 14], [-82, 28], [-64, 28], [-64, 14]],      // park around the gazebo
-        [[-200, 50.6], [200, 50.6]],                                  // pavement along the avenue
-        [[200, 86], [-200, 86]]
+        [[-200, 47.6], [200, 47.6]],                                  // pavement along the avenue
+        [[200, 86.2], [-200, 86.2]]
     ];
     const body = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.8 });
     const coat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 });
@@ -2221,15 +2204,15 @@ function buildLife() {
         scene.add(p);
     }
 
-    // Pupils playing football: two teams chase the ball around the pitch (x 9..47, z -25..-7)
+    // Pupils playing football: two teams chase the ball around the pitch (x 10..50, z -25..-7)
     const kits = [0xdc2626, 0x2563eb].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), mats.whiteTrim);
-    ball.position.set(28, 0.22, -16);
-    ball.userData.to = new THREE.Vector3(28, 0.22, -16);
+    ball.position.set(30, 0.22, -16);
+    ball.userData.to = new THREE.Vector3(30, 0.22, -16);
     scene.add(ball);
     for (let i = 0; i < 10; i++) {
         const p = makePerson(kits[i % 2], skin, legs);
-        p.position.set(12 + Math.random() * 32, 0, -24 + Math.random() * 16);
+        p.position.set(14 + Math.random() * 32, 0, -24 + Math.random() * 16);
         p.userData.home = p.position.clone();
         p.userData.speed = 3 + Math.random() * 1.5;
         players.push(p);
@@ -2238,8 +2221,8 @@ function buildLife() {
 
     // City bus: westbound, pulls into the bay, waits at the stop, rejoins the avenue
     bus = createBus();
-    const bp = [[380, 62], [30, 62], [20, 54], [-6, 54], [-20, 54], [-44, 61.5], [-380, 62]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-    bus.userData = { pts: bp, len: pathLength(bp), s: 0, stopAt: 350 + Math.hypot(10, 8) + 26, wait: 0 };
+    const bp = [[380, 58.7], [30, 58.7], [19, 51.4], [-6, 51.4], [-20, 51.4], [-42, 58.7], [-380, 58.7]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    bus.userData = { pts: bp, len: pathLength(bp), s: 0, stopAt: 350 + Math.hypot(11, 7.3) + 25, wait: 0 };
     scene.add(bus);
 
     // Clouds
@@ -2373,7 +2356,7 @@ function updateLife(dt, t) {
             p.userData.legs[0].rotation.x = swing;
             p.userData.legs[1].rotation.x = -swing;
         } else if (i % 5 < 2 && ball.position.distanceTo(ball.userData.to) < 0.5) {
-            ball.userData.to.set(10 + Math.random() * 36, 0.22, -24 + Math.random() * 16); // kick
+            ball.userData.to.set(12 + Math.random() * 36, 0.22, -24 + Math.random() * 16); // kick
         }
     });
     if (play) {
