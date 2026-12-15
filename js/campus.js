@@ -2166,6 +2166,8 @@ function setupInteraction() {
 // ROOMS VIEW: one floor at a time, walls traced from the cadastral floor plans (js/floors.js)
 // =========================================================================
 const FLOOR_H = { block1: 5.4, addition: 4.1, block2: 3.875 };
+// stairwells [x0, z0, x1, z1] in metres from the building centre, the same on every floor (block 2: T135 and its twin)
+const STAIRS = { block2: [[-6.6, 9.8, -3.8, 15.1], [-6.6, -14.6, -3.8, -9.4]] };
 let roomsGroup = null, roomsFloor = 0;
 
 function makeRoomLabel(text) {
@@ -2214,6 +2216,7 @@ function showFloor(f) {
     const unit = new THREE.BoxGeometry(1, 1, 1);
     const WALL_H = 2.4, SILL = 0.9, DOOR_H = 2.1; // walls cut away at 2.4 m so the rooms read from above
     const names = window.BIL_ROOM_NAMES || {};
+    if (!mats.stair) mats.stair = new THREE.MeshStandardMaterial({ color: 0x8c939c, roughness: 0.9 });
     if (!mats.doorLeaf) mats.doorLeaf = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     // one instanced box per list; place(item, i) sets m
@@ -2251,10 +2254,25 @@ function showFloor(f) {
             q.setFromAxisAngle(up, -a);
             m.compose(new THREE.Vector3(hx + Math.cos(a) * L / 2, base + DOOR_H / 2, hz + Math.sin(a) * L / 2), q, new THREE.Vector3(L, DOOR_H, 0.05));
         }));
+        // stairwells: two flights round a landing, the same place on every floor
+        const inStair = (x, z) => (STAIRS[k] || []).some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+        (STAIRS[k] || []).forEach(([x0, z0, x1, z1]) => {
+            const N = 10, half = (x1 - x0) / 2, run = (z1 - z0 - 1.3) / N, rise = FLOOR_H[k] / 2 / N;
+            const steps = [];
+            for (let i = 0; i < N; i++) {
+                steps.push([x0 + half / 2, z1 - (i + 0.5) * run, (i + 1) * rise]);               // up towards the landing
+                steps.push([x1 - half / 2, z0 + 1.3 + (i + 0.5) * run, FLOOR_H[k] / 2 + (i + 1) * rise]);  // and back
+            }
+            g.add(boxes(steps, mats.stair, ([x, z, h]) => box(x, base + h / 2, z, half - 0.08, h, run)));
+            g.add(boxes([0], mats.stair, () => box((x0 + x1) / 2, base + FLOOR_H[k] / 4, z0 + 0.65, x1 - x0, FLOOR_H[k] / 2, 1.3)));  // landing
+            const label = makeRoomLabel('Баспалдақ');
+            label.position.set((x0 + x1) / 2, base + WALL_H + 0.8, (z0 + z1) / 2);
+            g.add(label);
+        });
         // labels: temporary number, or the name sent for it (js/room-names.js)
         p.rooms.forEach(r => {
             const name = r.id in names ? names[r.id] : r.id;
-            if (!name) return;
+            if (!name || inStair(r.x, r.z)) return;
             const label = makeRoomLabel(name);
             label.position.set(r.x, base + WALL_H + 0.8, r.z);
             g.add(label);
