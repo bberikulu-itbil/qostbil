@@ -1,17 +1,21 @@
-"""Trace the walls of the cadastral floor plans (tools/floorplans/floorN.png) for the 3D "rooms" view.
+"""Rooms, walls, doors and windows from the cadastral floor plans (tools/floorplans/floorN.png).
 
-Each building on each photo is mapped by its four outer corners onto the model's footprint,
-red wall pixels are kept, specks (text, leader lines) dropped, and the walls written as
-rectangles in the building's local metres (x across, z along; plan top = back of the campus).
+Each building on each photo is mapped by its four outer corners onto the model's footprint and the
+red wall pixels are kept. Then:
+  * outer walls are drawn straight along the footprint; their gaps on the plan are windows;
+  * inner walls are cleaned (small breaks closed); gaps of door width become doors;
+  * the spaces left between walls are rooms, numbered T<floor><nn> for now.
 Writes js/floors.js. Run: python3 tools/floor_walls.py
 """
 import json
+from collections import deque
 import numpy as np
 from PIL import Image, ImageFilter
 
-RES = 10  # cells per metre
-# building: (width, depth) of the model footprint
+RES = 10                     # cells per metre
+BAND = 8                     # outer wall band, cells
 SIZE = {'block1': (50, 20), 'addition': (12, 20), 'block2': (14, 55)}
+ORDER = ['block1', 'addition', 'block2']
 # floor -> building -> plan corners TL, TR, BR, BL (pixels)
 CORNERS = {
     1: {'block1': [(45, 333), (797, 343), (797, 627), (42, 617)],
@@ -27,18 +31,18 @@ CORNERS = {
 def wall_mask(path):
     a = np.asarray(Image.open(path).convert('RGB')).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    return Image.fromarray((((r - g) >= 25) & ((r - b) >= 15)).astype(np.uint8) * 255)
+    red = ((r - g) >= 25) & ((r - b) >= 15)                       # thick walls
+    dark = ((r + g + b) < 200) & ((r - b) >= 8) & ((r - g) >= 8)   # thin partitions; blue text stays out
+    return Image.fromarray((red | dark).astype(np.uint8) * 255)
 
 def perspective_coeffs(dst, src):
-    # coefficients mapping output (dst) points to input (src) points, as PIL expects
     A, B = [], []
     for (x, y), (u, v) in zip(dst, src):
         A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
         A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
     return np.linalg.solve(np.array(A, float), np.array(B, float)).tolist()
 
-def drop_specks(m, min_cells):
-    from collections import deque
+def components(m):
     h, w = m.shape
     seen = np.zeros_like(m, bool)
     for y in range(h):
@@ -53,15 +57,13 @@ def drop_specks(m, min_cells):
                         if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not seen[ny, nx]:
                             seen[ny, nx] = True
                             q.append((ny, nx))
-                ys = [p[0] for p in comp]; xs = [p[1] for p in comp]
-                long_side = max(max(ys) - min(ys), max(xs) - min(xs)) + 1
-                if len(comp) < min_cells and long_side < 12:   # keep short but real wall stubs
-                    for cy, cx in comp:
-                        m[cy, cx] = False
-    return m
+                yield comp
+
+def bbox(comp):
+    ys = [p[0] for p in comp]; xs = [p[1] for p in comp]
+    return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
 def rects(m):
-    """Greedy merge: runs per row, extended downwards while the same run repeats."""
     h, w = m.shape
     open_runs, out = {}, []
     for y in range(h + 1):
@@ -82,23 +84,98 @@ def rects(m):
             open_runs.setdefault(run, y)
     return out
 
+def filt(m, f):
+    return np.asarray(Image.fromarray(m.astype(np.uint8) * 255).filter(f)) > 127
+
+def runs_of(profile):
+    out, x = [], 0
+    while x < len(profile):
+        s = x
+        while x < len(profile) and profile[x] == profile[s]:
+            x += 1
+        out.append((bool(profile[s]), s, x))
+    return out
+
+def to_m(x0, y0, x1, y1, W, D):
+    return [round(x0 / RES - W / 2, 2), round(y0 / RES - D / 2, 2), round((x1 - x0) / RES, 2), round((y1 - y0) / RES, 2)]
+
 floors = {}
 for f, blds in CORNERS.items():
     mask = wall_mask(f'tools/floorplans/floor{f}.png')
-    for name, corners in blds.items():
+    names = []
+    for name in ORDER:
+        if name not in blds:
+            continue
         W, D = SIZE[name]
         ow, oh = W * RES, D * RES
-        coeffs = perspective_coeffs([(0, 0), (ow, 0), (ow, oh), (0, oh)], corners)
-        warped = mask.transform((ow, oh), Image.PERSPECTIVE, coeffs, Image.BILINEAR)
-        warped = warped.filter(ImageFilter.MaxFilter(3))          # thin partitions -> ~0.3 m walls
-        m = drop_specks(np.asarray(warped) > 100, 30)
-        Image.fromarray(m.astype(np.uint8) * 255).save(f'/tmp/floor{f}_{name}.png')
-        rs = rects(m)
-        floors.setdefault(f, {})[name] = [[round(x0 / RES - W / 2, 2), round(y0 / RES - D / 2, 2),
-                                           round((x1 - x0) / RES, 2), round((y1 - y0) / RES, 2)] for x0, y0, x1, y1 in rs]
-        print(f'floor {f} {name}: {len(rs)} wall pieces')
+        warped = mask.transform((ow, oh), Image.PERSPECTIVE, perspective_coeffs([(0, 0), (ow, 0), (ow, oh), (0, oh)], blds[name]), Image.BILINEAR)
+        m = filt(np.asarray(warped) > 100, ImageFilter.MaxFilter(3))
+        for comp in components(m.copy()):           # specks: text, leader lines
+            x0, y0, x1, y1 = bbox(comp)
+            if len(comp) < 30 and max(x1 - x0, y1 - y0) < 12:
+                for y, x in comp:
+                    m[y, x] = False
+
+        # outer walls: straight along the footprint, plan gaps of window size are windows
+        walls, windows = [], []
+        T = 4                                         # outer wall thickness, cells
+        edges = {'N': (m[:BAND, :].any(0), 0), 'S': (m[-BAND:, :].any(0), oh - T),
+                 'W': (m[:, :BAND].any(1), 0), 'E': (m[:, -BAND:].any(1), ow - T)}
+        for side, (prof, at) in edges.items():
+            for is_wall, a, b in runs_of(prof):
+                gap = b - a
+                if not is_wall and 6 <= gap <= 50:
+                    kind = windows
+                elif not is_wall and gap > 50:
+                    continue                          # open to the next building
+                else:
+                    kind = walls
+                r = (a, at, b, at + T) if side in 'NS' else (at, a, at + T, b)
+                kind.append(to_m(*r, W, D) + ([side] if kind is windows else []))
+
+        # inner walls: close small breaks; door-size breaks become doors
+        inner = m.copy()
+        inner[:BAND, :] = inner[-BAND:, :] = False
+        inner[:, :BAND] = inner[:, -BAND:] = False
+        closed = filt(filt(inner, ImageFilter.MaxFilter(13)), ImageFilter.MinFilter(13))
+        filled = closed & ~filt(inner, ImageFilter.MaxFilter(3))
+        doors = []
+        # rooms are split by shut doors, and by wider openings too
+        shut = closed | filt(filt(inner, ImageFilter.MaxFilter(21)), ImageFilter.MinFilter(21))
+        for comp in components(filled.copy()):
+            x0, y0, x1, y1 = bbox(comp)
+            long_side, short = max(x1 - x0, y1 - y0), min(x1 - x0, y1 - y0)
+            if 7 <= long_side <= 16 and short <= 6:
+                doors.append(to_m(x0, y0, x1, y1, W, D))
+                for y, x in comp:
+                    closed[y, x] = False
+        walls += [to_m(*r, W, D) for r in rects(closed)]
+
+        # rooms: what is left between the walls
+        solid = shut | m
+        solid[:BAND, :] = solid[-BAND:, :] = True
+        solid[:, :BAND] = solid[:, -BAND:] = True
+        rooms = []
+        for comp in components(~filt(solid, ImageFilter.MaxFilter(3))):
+            if len(comp) < 250:                       # < 2.5 m2: shafts, cupboards
+                continue
+            ys = np.array([p[0] for p in comp]); xs = np.array([p[1] for p in comp])
+            rooms.append({'x': round(xs.mean() / RES - W / 2, 2), 'z': round(ys.mean() / RES - D / 2, 2),
+                          'area': round(len(comp) / RES ** 2 * 1.08, 1)})   # 1.08: walls were grown by the filter
+        floors.setdefault(f, {})[name] = {'walls': walls, 'windows': windows, 'doors': doors, 'rooms': rooms}
+        names.append(name)
+
+    # temporary numbers, per floor: block 1, then the connecting block, then block 2; back to front, left to right
+    n = 0
+    for name in names:
+        for r in sorted(floors[f][name]['rooms'], key=lambda r: (round(r['z'] / 3), r['x'])):
+            n += 1
+            r['id'] = f'T{f}{n:02d}'
+        b = floors[f][name]
+        print(f"floor {f} {name}: {len(b['walls'])} walls, {len(b['windows'])} windows, {len(b['doors'])} doors, {len(b['rooms'])} rooms")
 
 with open('js/floors.js', 'w') as fh:
-    fh.write('// Walls per floor, traced from the cadastral floor plans by tools/floor_walls.py.\n')
-    fh.write('// floor -> building -> [x, z, width, depth] in metres from the building centre (top-left corner).\n')
+    fh.write('// Rooms per floor, traced from the cadastral floor plans by tools/floor_walls.py.\n')
+    fh.write('// floor -> building -> walls/windows/doors as [x, z, width, depth] (metres from the building centre,\n')
+    fh.write('// top-left corner; windows add the side N/E/S/W) and rooms {id, x, z, area}.\n')
     fh.write('window.BIL_FLOORS = ' + json.dumps(floors, separators=(',', ':')) + ';\n')
