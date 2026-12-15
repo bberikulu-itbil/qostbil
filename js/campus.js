@@ -2167,7 +2167,8 @@ function setupInteraction() {
 // =========================================================================
 const FLOOR_H = { block1: 5.4, addition: 4.1, block2: 3.875 };
 // stairwells [x0, z0, x1, z1] in metres from the building centre, the same on every floor (block 2: T135 and its twin)
-const STAIRS = { block2: [[-6.6, 9.8, -3.8, 15.1], [-6.6, -14.6, -3.8, -9.4]] };
+// names R/L as seen from the yard, facing block 2's west side: south end on the right, north end on the left
+const STAIRS = { block2: [[-6.6, 9.8, -3.8, 15.1, 'R'], [-6.6, -14.6, -3.8, -9.4, 'L']] };
 let roomsGroup = null, roomsFloor = 0;
 
 function makeRoomLabel(text) {
@@ -2256,7 +2257,7 @@ function showFloor(f) {
         }));
         // stairwells: two flights round a landing, the same place on every floor
         const inStair = (x, z) => (STAIRS[k] || []).some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
-        (STAIRS[k] || []).forEach(([x0, z0, x1, z1]) => {
+        (STAIRS[k] || []).forEach(([x0, z0, x1, z1, tag]) => {
             const N = 10, half = (x1 - x0) / 2, run = (z1 - z0 - 1.3) / N, rise = FLOOR_H[k] / 2 / N;
             const steps = [];
             for (let i = 0; i < N; i++) {
@@ -2265,7 +2266,7 @@ function showFloor(f) {
             }
             g.add(boxes(steps, mats.stair, ([x, z, h]) => box(x, base + h / 2, z, half - 0.08, h, run)));
             g.add(boxes([0], mats.stair, () => box((x0 + x1) / 2, base + FLOOR_H[k] / 4, z0 + 0.65, x1 - x0, FLOOR_H[k] / 2, 1.3)));  // landing
-            const label = makeRoomLabel('Баспалдақ');
+            const label = makeRoomLabel('Баспалдақ ' + tag);
             label.position.set((x0 + x1) / 2, base + WALL_H + 0.8, (z0 + z1) / 2);
             g.add(label);
         });
