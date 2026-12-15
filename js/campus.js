@@ -260,6 +260,12 @@ function createMaterials() {
     mats.cloud = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92, depthWrite: false });
 
     // Vehicles
+    mats.roomWall = new THREE.MeshStandardMaterial({ color: 0xe9e3d6, roughness: 0.8 });
+    mats.roomFloor = new THREE.MeshStandardMaterial({ color: 0xd9c4a0, roughness: 0.7 });
+    mats.roomBelow = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.8 });
+    mats.carSilver = new THREE.MeshStandardMaterial({ color: 0xc0c4ca, metalness: 0.7, roughness: 0.3 });
+    mats.carBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.6, roughness: 0.3 });
+    mats.carBeige = new THREE.MeshStandardMaterial({ color: 0xcdbb94, metalness: 0.4, roughness: 0.35 });
     mats.carRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6, roughness: 0.25 });
     mats.carWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.3 });
     mats.carDark = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.7, roughness: 0.25 });
@@ -1606,16 +1612,21 @@ function createRealisticTree(x, y, z, type) {
             tree.add(br);
         }
         const foliageColor = type === 'birch' ? mats.treeLeaves : mats.bushGreen;
-        for (let b = 0; b < 4; b++) {
-            const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 - b * 0.2), foliageColor);
+        const blobs = type === 'birch' ? 5 : 7;
+        for (let b = 0; b < blobs; b++) {
+            const a = b / blobs * Math.PI * 2 + Math.random(), r = b === 0 ? 0 : 0.7 + Math.random() * 0.6;
+            const crown = new THREE.Mesh(new THREE.IcosahedronGeometry((type === 'birch' ? 0.95 : 1.15) + Math.random() * 0.5, 1), foliageColor);
             deciduousCrowns.push(crown);
-            crown.position.set((b === 1 ? 0.5 : b === 2 ? -0.5 : 0), 3.8 + b * 0.8, (b === 3 ? 0.5 : 0));
+            crown.position.set(Math.cos(a) * r, trunkH + 0.9 + (b === 0 ? 1.4 : Math.random() * 1.6), Math.sin(a) * r);
+            crown.scale.y = type === 'birch' ? 1.25 : 0.95;
             crown.castShadow = true;
             tree.add(crown);
         }
     }
 
     tree.position.set(x, y, z);
+    tree.rotation.y = Math.random() * Math.PI * 2;
+    tree.scale.setScalar(0.85 + Math.random() * 0.4);
     scene.add(tree);
 }
 
@@ -1648,41 +1659,38 @@ function createStreetLight(x, y, z) {
 }
 
 function buildVehicles() {
+    for (const [x, z, m, r] of [[-41.5, 14, mats.carSilver, 0], [-27.5, 14, mats.carBlue, 0], [-38, 8.2, mats.carBeige, Math.PI], [-31, 8.2, mats.carDark, Math.PI],
+                                [-88, 6.8, mats.carWhite, Math.PI / 2], [-80, 6.8, mats.carSilver, Math.PI / 2], [62, 22.3, mats.carRed, -Math.PI / 2], [70, 22.3, mats.carWhite, -Math.PI / 2]]) createCar(x, z, m, r);
     createCar(-38, 14, mats.carWhite, 0);
     createCar(-34.5, 14, mats.carRed, 0);
     createCar(-31, 14, mats.carDark, 0);
 }
 
+const carParts = {};
 function createCar(x, z, carMat, rotY) {
+    if (!carParts.wheel) {
+        carParts.wheel = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14).rotateZ(Math.PI / 2);
+        carParts.hub = new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8).rotateZ(Math.PI / 2);
+        carParts.tyre = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+        carParts.window = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6, roughness: 0.15 });
+        carParts.trim = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.7 });
+    }
+    const suv = Math.random() < 0.35, len = suv ? 4.6 : 4.4, wid = suv ? 1.95 : 1.8;
     const car = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 4.2), carMat);
-    body.position.y = 0.75;
-    body.castShadow = true;
-    car.add(body);
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 2.2), mats.graphiteBlack);
-    cabin.position.set(0, 1.5, -0.2);
-    car.add(cabin);
-
-    const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
-    wGeo.rotateZ(Math.PI / 2);
-    for (let wx of [-1.1, 1.1]) {
-        for (let wz of [-1.2, 1.2]) {
-            const wheel = new THREE.Mesh(wGeo, mats.metalFence);
-            wheel.position.set(wx, 0.38, wz);
-            car.add(wheel);
-        }
+    const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; car.add(m); return m; };
+    add(new THREE.BoxGeometry(wid, suv ? 0.8 : 0.62, len), carMat, 0, suv ? 0.78 : 0.68, 0);                 // body
+    const cabinH = suv ? 0.72 : 0.6, cabinL = suv ? 2.7 : 2.2, cabinY = (suv ? 1.18 : 0.99) + cabinH / 2;
+    add(new THREE.BoxGeometry(wid - 0.12, cabinH, cabinL), carParts.window, 0, cabinY, suv ? -0.35 : -0.25);  // glass
+    add(new THREE.BoxGeometry(wid - 0.1, 0.07, cabinL - 0.2), carMat, 0, cabinY + cabinH / 2 + 0.02, suv ? -0.35 : -0.25); // roof
+    for (const bz of [len / 2, -len / 2]) add(new THREE.BoxGeometry(wid + 0.04, 0.22, 0.12), carParts.trim, 0, 0.42, bz); // bumpers
+    for (const wx of [-wid / 2, wid / 2]) for (const wz of [-len * 0.31, len * 0.31]) {
+        add(carParts.wheel, carParts.tyre, wx, 0.36, wz);
+        add(carParts.hub, mats.whiteTrim, wx, 0.36, wz);
     }
-
-    for (const hx of [-0.65, 0.65]) {
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.06), mats.headlight);
-        head.position.set(hx, 0.85, 2.12);
-        car.add(head);
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.06), mats.taillight);
-        tail.position.set(hx, 0.85, -2.12);
-        car.add(tail);
+    for (const hx of [-wid * 0.33, wid * 0.33]) {
+        add(new THREE.BoxGeometry(0.42, 0.16, 0.06), mats.headlight, hx, suv ? 0.95 : 0.82, len / 2 + 0.01);
+        add(new THREE.BoxGeometry(0.42, 0.14, 0.06), mats.taillight, hx, suv ? 0.95 : 0.82, -len / 2 - 0.01);
     }
-
     car.position.set(x, 0, z);
     car.rotation.y = rotY;
     scene.add(car);
@@ -2085,8 +2093,66 @@ function setupInteraction() {
     if (slider) slider.addEventListener('input', () => { state.hourOverride = parseFloat(slider.value); applyEnvironment(); });
     const live = $('env-live');
     if (live) live.addEventListener('click', () => { state.hourOverride = null; state.seasonOverride = null; applyEnvironment(); });
+    const rooms = $('btn-rooms');
+    if (rooms) rooms.addEventListener('click', () => showFloor(roomsFloor ? 0 : 1));
+    document.querySelectorAll('[data-floor]').forEach(b => b.addEventListener('click', () => showFloor(+b.dataset.floor)));
     const close = document.querySelector('[data-info-close]');
     if (close) close.addEventListener('click', () => { $('campus-info').hidden = true; });
+}
+
+// =========================================================================
+// ROOMS VIEW: one floor at a time, walls traced from the cadastral floor plans (js/floors.js)
+// =========================================================================
+const FLOOR_H = { block1: 5.4, addition: 4.1, block2: 3.875 };
+let roomsGroup = null, roomsFloor = 0;
+
+function showFloor(f) {
+    if (roomsGroup) {
+        scene.remove(roomsGroup);
+        roomsGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        roomsGroup = null;
+    }
+    roomsFloor = f;
+    const plan = (window.BIL_FLOORS || {})[f] || {};
+    ['block1', 'addition', 'block2'].forEach(k => { objectGroups[k].visible = !plan[k]; });
+    objectGroups.entrance.visible = !plan.block1;
+    document.querySelectorAll('[data-floor]').forEach(b => b.classList.toggle('is-active', +b.dataset.floor === f));
+    const btn = $('btn-rooms'), sw = $('floor-switch');
+    if (btn) btn.setAttribute('aria-pressed', f > 0);
+    if (sw) sw.hidden = !f;
+    if (!f) return;
+
+    roomsGroup = new THREE.Group();
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    const WALL_H = 2.4; // cut-away height so the rooms read from above
+    Object.keys(plan).forEach(k => {
+        const cfg = campusConfig[k], base = (f - 1) * FLOOR_H[k], g = new THREE.Group();
+        if (base > 0) {
+            const below = new THREE.Mesh(new THREE.BoxGeometry(cfg.width, base, cfg.depth), mats.roomBelow);
+            below.position.y = base / 2;
+            g.add(below);
+        }
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(cfg.width, 0.2, cfg.depth), mats.roomFloor);
+        slab.position.y = base + 0.1;
+        slab.receiveShadow = true;
+        g.add(slab);
+        const walls = new THREE.InstancedMesh(unit, mats.roomWall, plan[k].length);
+        const m = new THREE.Matrix4();
+        plan[k].forEach(([x, z, w, d], i) => {
+            m.makeScale(w, WALL_H, d).setPosition(x + w / 2, base + 0.2 + WALL_H / 2, z + d / 2);
+            walls.setMatrixAt(i, m);
+        });
+        walls.castShadow = walls.receiveShadow = true;
+        g.add(walls);
+        g.position.set(cfg.posX, 0, cfg.posZ);
+        roomsGroup.add(g);
+    });
+    scene.add(roomsGroup);
+    const y = (f - 1) * 4;
+    targetCamPos.set(-36, 78 + y, 34);
+    targetCamLook.set(-38, y, -6);
+    flying = true;
+    controls.autoRotate = false;
 }
 
 // =========================================================================
@@ -2174,11 +2240,11 @@ let ball = null, bus = null;
 
 function buildLife() {
     // Traffic: westbound lanes next to the campus (z 62.6, 66.3), eastbound across the median (z 78.5, 82.5)
-    const carMats = [mats.carWhite, mats.carRed, mats.carDark, mats.carWhite, mats.slateGrey, mats.carDark];
-    for (let i = 0; i < 10; i++) {
+    const carMats = [mats.carWhite, mats.carSilver, mats.carDark, mats.carWhite, mats.carRed, mats.carBlue, mats.slateGrey, mats.carBeige];
+    for (let i = 0; i < 18; i++) {
         const east = i % 2 === 0;
-        const car = createCar(-360 + i * 72, east ? (i % 4 < 2 ? 78.5 : 82.5) : (i % 4 < 2 ? 62.6 : 66.3), carMats[i % carMats.length], east ? Math.PI / 2 : -Math.PI / 2);
-        movers.push({ obj: car, dir: east ? 1 : -1, speed: 9 + (i * 7 % 5) });
+        const car = createCar(-370 + i * 41 + Math.random() * 12, east ? (i % 4 < 2 ? 78.5 : 82.5) : (i % 4 < 2 ? 62.6 : 66.3), carMats[i % carMats.length], east ? Math.PI / 2 : -Math.PI / 2);
+        movers.push({ obj: car, dir: east ? 1 : -1, speed: 10 + Math.random() * 5 });
     }
 
     // Students (navy uniform) and passers-by on the pavement
@@ -2196,9 +2262,11 @@ function buildLife() {
     const coat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 });
     const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48f, roughness: 0.8 });
     const legs = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
-    for (let i = 0; i < 34; i++) {
+    const coats = [coat, ...[0x7f1d1d, 0x365314, 0x78350f, 0x1f2937, 0x0f766e, 0xa16207].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }))];
+    const skins = [skin, new THREE.MeshStandardMaterial({ color: 0xc99872, roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.8 })];
+    for (let i = 0; i < 48; i++) {
         const r = i % routes.length, street = r >= 6;
-        const p = makePerson(street ? coat : body, skin, legs);
+        const p = makePerson(street ? coats[i % coats.length] : body, skins[i % skins.length], legs);
         const pts = routes[r].map(([x, z]) => new THREE.Vector3(x + (Math.random() - 0.5) * 1.4, 0, z + (Math.random() - 0.5) * 1.4));
         people.push({ obj: p, pts, len: pathLength(pts), s: Math.random() * 400, speed: 1.1 + Math.random() * 0.5, dir: Math.random() < 0.5 ? 1 : -1, campus: !street });
         scene.add(p);
@@ -2266,24 +2334,35 @@ function createBus() {
     return g;
 }
 
+const HAIR = [0x1c1917, 0x3f2a1d, 0x111827, 0x57351f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
 function makePerson(torsoMat, skinMat, legMat) {
     const g = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28), torsoMat);
-    torso.position.y = 1.18;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), skinMat);
-    head.position.y = 1.65;
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.14), legMat);
-    bag.position.set(0, 1.2, -0.2);
-    g.add(torso, head, bag);
-    g.userData.legs = [-0.11, 0.11].map(x => {
-        const hip = new THREE.Group();
-        hip.position.set(x, 0.87, 0);
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.85, 0.17), legMat);
-        leg.position.y = -0.43;
-        hip.add(leg);
-        g.add(hip);
-        return hip;
-    });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.6, 0.26), torsoMat);
+    torso.position.y = 1.17;
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), skinMat);
+    neck.position.y = 1.5;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), skinMat);
+    head.position.y = 1.66;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), HAIR[Math.floor(Math.random() * HAIR.length)]);
+    hair.position.y = 1.68;
+    g.add(torso, neck, head, hair);
+    if (Math.random() < 0.6) {
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.13), legMat);
+        bag.position.set(0, 1.2, -0.2);
+        g.add(bag);
+    }
+    const limb = (x, y, w, h, mat) => {
+        const joint = new THREE.Group();
+        joint.position.set(x, y, 0);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat);
+        m.position.y = -h / 2;
+        joint.add(m);
+        g.add(joint);
+        return joint;
+    };
+    g.userData.legs = [-0.11, 0.11].map(x => limb(x, 0.87, 0.15, 0.85, legMat));
+    g.userData.arms = [-0.28, 0.28].map(x => limb(x, 1.44, 0.11, 0.6, torsoMat));
+    g.scale.setScalar(0.88 + Math.random() * 0.2);
     g.traverse(o => { o.castShadow = true; });
     return g;
 }
@@ -2334,8 +2413,8 @@ function updateLife(dt, t) {
         const dx = (at.to.x - at.from.x) * p.dir, dz = (at.to.z - at.from.z) * p.dir;
         p.obj.rotation.y = Math.atan2(dx, dz);
         const swing = Math.sin(t * 7 * p.speed + p.len) * 0.5;
-        p.obj.userData.legs[0].rotation.x = swing;
-        p.obj.userData.legs[1].rotation.x = -swing;
+        p.obj.userData.legs[0].rotation.x = p.obj.userData.arms[1].rotation.x = swing;
+        p.obj.userData.legs[1].rotation.x = p.obj.userData.arms[0].rotation.x = -swing;
     });
 
     // Football: on the pitch in daylight after lessons start
@@ -2353,8 +2432,8 @@ function updateLife(dt, t) {
             p.position.z += dz / d * v;
             p.rotation.y = Math.atan2(dx, dz);
             const swing = Math.sin(t * 12 + i) * 0.7;
-            p.userData.legs[0].rotation.x = swing;
-            p.userData.legs[1].rotation.x = -swing;
+            p.userData.legs[0].rotation.x = p.userData.arms[1].rotation.x = swing;
+            p.userData.legs[1].rotation.x = p.userData.arms[0].rotation.x = -swing;
         } else if (i % 5 < 2 && ball.position.distanceTo(ball.userData.to) < 0.5) {
             ball.userData.to.set(12 + Math.random() * 36, 0.22, -24 + Math.random() * 16); // kick
         }
@@ -2518,6 +2597,7 @@ function animate(t) {
 }
 
 window.BILCampus = {
+    showFloor,
     _fly(pos, look) { targetCamPos.set(...pos); targetCamLook.set(...look); flying = true; controls.autoRotate = false; },
     init, setView: n => setView(typeof n === 'number' ? n : VIEWS.findIndex(v => v.name === n)), sunPosition, qostanayParts, seasonOf,
     setHour(h) { state.hourOverride = h; applyEnvironment(); },

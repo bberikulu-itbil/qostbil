@@ -44,6 +44,14 @@
       <button type="button" data-view-step="1" aria-label="Келесі ракурс">›</button>
     </div>
     <button type="button" class="chip glass" id="btn-daynight">🌙 Түн</button>
+    <button type="button" class="chip glass" id="btn-rooms" aria-pressed="false">🏫 Кабинеттер</button>
+    <div class="floor-switch glass" id="floor-switch" role="group" aria-label="Қабат" hidden>
+      <span>Қабат:</span>
+      <button type="button" class="chip" data-floor="1">1</button>
+      <button type="button" class="chip" data-floor="2">2</button>
+      <button type="button" class="chip" data-floor="3">3</button>
+      <button type="button" class="chip" data-floor="4">4</button>
+    </div>
     <button type="button" class="chip glass panel-toggle" aria-expanded="false" aria-controls="campus-panel" aria-label="Уақыт пен мезгіл">⚙</button>
     <button type="button" class="chip glass" id="env-live" hidden>⟲ Нақты уақыт</button>
   </div>
@@ -179,6 +187,7 @@
 <script src="js/main.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
+<script src="js/floors.js"></script>
 <script src="js/campus.js"></script>
 <script>BILCampus.init(document.getElementById("campus-canvas"));</script>
 </body>
