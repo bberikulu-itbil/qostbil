@@ -8,6 +8,8 @@
 'use strict';
 
 const QOSTANAY = { lat: 53.2198, lon: 63.6354, tz: 'Asia/Qostanay' };
+// Compass bearing of the model's -Z axis ("back" of the campus). From the satellite photo: the avenue (+X) runs to ~31°.
+const MODEL_UP_BEARING = 301;
 
 let scene, camera, renderer, controls, container;
 let barrierArm, isBarrierOpen = false;
@@ -160,13 +162,13 @@ const campusConfig = {
     },
     kpp: {
         name: "14. КПП күзет үйшігі және шлагбаум",
-        posX: -52,
+        posX: -49,
         posZ: 47,
         rotY: 0,
         width: 4.0,
         depth: 4.0,
         height: 4.8,
-        default: { posX: -52, posZ: 47, rotY: 0 }
+        default: { posX: -49, posZ: 47, rotY: 0 }
     }
 };
 
@@ -191,6 +193,10 @@ function createMaterials() {
     mats.slateGrey = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.15 });
     mats.brightOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.15 });
     mats.yellowCanopy = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.1 });
+    mats.beigeCanopy = new THREE.MeshStandardMaterial({ color: 0xd6c9a8, roughness: 0.5 });
+    mats.signLetter = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, emissive: 0x000000 });
+    mats.signHeart = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, emissive: 0x000000 });
+    mats.signBase = new THREE.MeshStandardMaterial({ color: 0x1f3d2b, roughness: 0.6 });
     mats.whiteTrim = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
     mats.flatRoof = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
     mats.warehouseRoof = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, metalness: 0.3 }); // Corrugated metal
@@ -355,15 +361,15 @@ function buildTerritoryAndRoadways() {
     scene.add(warehouseRoad);
 
     // 7. Gate Entry Road from South Highway
-    const gateRoad = new THREE.Mesh(new THREE.PlaneGeometry(12, 34), mats.asphalt);
+    const gateRoad = new THREE.Mesh(new THREE.PlaneGeometry(6, 34), mats.asphalt);
     gateRoad.rotation.x = -Math.PI / 2;
-    gateRoad.position.set(-45, 0.025, 34);
+    gateRoad.position.set(-42, 0.025, 34);
     gateRoad.receiveShadow = true;
     scene.add(gateRoad);
 
     // Concrete curbs along lawn
-    createCurb(-45 - 6.2, 0.04, 34, 0.4, 34);
-    createCurb(-45 + 6.2, 0.04, 34, 0.4, 34);
+    createCurb(-42 - 3.2, 0.04, 34, 0.4, 34);
+    createCurb(-42 + 3.2, 0.04, 34, 0.4, 34);
 }
 
 function createCurb(x, y, z, w, d) {
@@ -592,40 +598,76 @@ function createBlock1Group() {
 // =========================================================================
 function createEntranceGroup() {
     const grp = new THREE.Group();
-    const w = 11, d = 4, h = 4.8;
+    const w = 12, d = 4;
 
-    const steps = new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, 0.5, d - 0.5), mats.concrete);
-    steps.position.set(0, 0.25, d / 2);
-    steps.receiveShadow = true;
-    grp.add(steps);
+    // Three wide steps across the whole entrance
+    for (let k = 0; k < 3; k++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(w + 1 - k * 0.4, 0.17, d + 0.6 - k * 0.9), mats.concrete);
+        step.position.set(0, 0.085 + k * 0.17, (d + 0.6 - k * 0.9) / 2);
+        step.receiveShadow = true;
+        grp.add(step);
+    }
 
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), mats.yellowCanopy);
-    canopy.position.set(0, 4.0, d / 2);
+    // Beige canopy with the school name: Kazakh on the left, English on the right
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, d), mats.beigeCanopy);
+    canopy.position.set(0, 3.9, d / 2);
     canopy.castShadow = true;
     grp.add(canopy);
+    createCanopyTextSign(grp, 0, 3.9, d + 0.02, w - 0.2, 0.86);
 
-    for (let cx of [-w/2 + 0.7, w/2 - 0.7]) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.6), mats.whiteTrim);
-        col.position.set(cx, 1.8, d - 0.3);
+    for (const cx of [-w / 2 + 0.3, 0.4, w / 2 - 0.3]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.45, 0.45), mats.whiteTrim);
+        col.position.set(cx, 1.72, d - 0.35);
         col.castShadow = true;
         grp.add(col);
     }
 
-    const doors = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.15), mats.glass);
-    doors.position.set(0, 1.9, 0.1);
+    // Glazed doors on the left, white roller shutter on the right
+    const doors = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.9, 0.15), mats.glass);
+    doors.position.set(-2.6, 1.95, 0.1);
     grp.add(doors);
+    const shutter = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.9, 0.15), mats.whiteTrim);
+    shutter.position.set(2.9, 1.95, 0.1);
+    grp.add(shutter);
 
-    createCanopyTextSign(grp, 0, 4.0, d + 0.02, w - 0.2, 0.8);
+    // Orange frame with a graphite panel, rising just above the roof line
+    const pOut = new THREE.Mesh(new THREE.BoxGeometry(5.8, 7.2, 0.5), mats.brightOrange);
+    const pIn = new THREE.Mesh(new THREE.BoxGeometry(4.3, 6.0, 0.6), mats.graphiteBlack);
+    pOut.position.set(3.0, 8.0, 0.25);
+    pIn.position.set(3.0, 7.9, 0.25);
+    grp.add(pOut, pIn);
 
-    const pBox = new THREE.Group();
-    const pOut = new THREE.Mesh(new THREE.BoxGeometry(4.6, 4.6, 0.5), mats.brightOrange);
-    const pIn = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.6), mats.graphiteBlack);
-    pBox.add(pOut);
-    pBox.add(pIn);
-    pBox.position.set(w/2 + 1.2, 4.6, 0.25);
-    grp.add(pBox);
+    // Kazakhstan flag on a short wall bracket by the big hall window
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2), mats.whiteTrim);
+    pole.rotation.x = Math.PI / 4;
+    pole.position.set(-3.2, 6.2, 0.8);
+    grp.add(pole);
+    flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75, 12, 1), new THREE.MeshStandardMaterial({ map: flagTexture(), side: THREE.DoubleSide, roughness: 0.8 }));
+    flag.rotation.y = Math.PI / 2;
+    flag.position.set(-3.2, 6.6, 1.95);
+    flag.userData.base = flag.geometry.attributes.position.array.slice();
+    grp.add(flag);
 
     return grp;
+}
+
+let flag = null;
+function flagTexture() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#00afca'; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = '#fec50c';
+    x.beginPath(); x.arc(128, 58, 22, 0, Math.PI * 2); x.fill();
+    for (let i = 0; i < 32; i++) {
+        const a = i / 32 * Math.PI * 2;
+        x.beginPath(); x.moveTo(128 + Math.cos(a) * 26, 58 + Math.sin(a) * 26);
+        x.lineTo(128 + Math.cos(a + 0.08) * 36, 58 + Math.sin(a + 0.08) * 36);
+        x.lineTo(128 + Math.cos(a - 0.08) * 36, 58 + Math.sin(a - 0.08) * 36); x.fill();
+    }
+    x.fillRect(110, 96, 36, 6);
+    x.fillRect(14, 8, 10, 112);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return t;
 }
 
 // =========================================================================
@@ -674,14 +716,11 @@ function createBlock2Group() {
 
     for (let fl = 0; fl < 4; fl++) {
         const stripeY = 2.2 + fl * 3.6;
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 1.55, d + 0.12), mats.brightOrange);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 2.5, d + 0.12), mats.brightOrange);
         stripe.position.y = stripeY;
         stripe.castShadow = true;
         grp.add(stripe);
 
-        const greyStripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.13, 0.4, d + 0.13), mats.slateGrey);
-        greyStripe.position.y = stripeY + 1.0;
-        grp.add(greyStripe);
     }
 
     // South end wall accent (IMG_4103 match)
@@ -1229,46 +1268,47 @@ function createRectangularGazeboGroup() {
 // =========================================================================
 function createSignGroup() {
     const grp = new THREE.Group();
-
-    const base = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.4, 1.8), mats.whiteTrim);
-    base.position.y = 0.2;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 1.4), mats.signBase);
+    base.position.y = 0.25;
     base.receiveShadow = true;
     grp.add(base);
 
-    const letterI = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.2, 0.35), mats.whiteTrim);
-    letterI.position.set(-2.5, 1.4, 0);
-    letterI.castShadow = true;
-    grp.add(letterI);
+    const ext = { depth: 0.4, bevelEnabled: false };
+    const poly = pts => { const sh = new THREE.Shape(); sh.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) sh.lineTo(pts[k], pts[k + 1]); return sh; };
+    const letterI = () => poly([-0.42,0, 0.42,0, 0.42,0.24, 0.2,0.24, 0.2,1.76, 0.42,1.76, 0.42,2, -0.42,2, -0.42,1.76, -0.2,1.76, -0.2,0.24, -0.42,0.24]);
+    const letterL = () => poly([-0.15,0, 1.25,0, 1.25,0.62, 1.05,0.42, 0.55,0.42, 0.55,1.76, 0.75,1.76, 0.75,2, -0.15,2, -0.15,1.76, 0.1,1.76, 0.1,0.24, -0.15,0.24]);
+    const letterB = () => {
+        const sh = new THREE.Shape();
+        sh.moveTo(-0.15, 0); sh.lineTo(0.75, 0); sh.absarc(0.75, 0.52, 0.52, -Math.PI / 2, Math.PI / 2, false);
+        sh.lineTo(0.7, 1.04); sh.absarc(0.7, 1.52, 0.48, -Math.PI / 2, Math.PI / 2, false); sh.lineTo(-0.15, 2);
+        sh.lineTo(-0.15, 1.76); sh.lineTo(0.1, 1.76); sh.lineTo(0.1, 0.24); sh.lineTo(-0.15, 0.24); sh.lineTo(-0.15, 0);
+        for (const [cy, r] of [[0.52, 0.24], [1.52, 0.22]]) {
+            const h = new THREE.Path();
+            h.moveTo(0.52, cy - r); h.lineTo(0.72, cy - r); h.absarc(0.72, cy, r, -Math.PI / 2, Math.PI / 2, false); h.lineTo(0.52, cy + r); h.lineTo(0.52, cy - r);
+            sh.holes.push(h);
+        }
+        return sh;
+    };
+    [[letterI(), -3.4], [letterB(), -0.25], [letterI(), 1.55], [letterL(), 2.45]].forEach(([shape, x]) => {
+        const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, ext), mats.signLetter);
+        m.position.set(x, 0.5, -0.2);
+        m.castShadow = true;
+        grp.add(m);
+    });
 
-    const heartShape = new THREE.Shape();
-    const x = 0, y = 0;
-    heartShape.moveTo(x + 0.5, y + 0.5);
-    heartShape.bezierCurveTo(x + 0.5, y + 0.5, x + 0.4, y, x, y);
-    heartShape.bezierCurveTo(x - 0.6, y, x - 0.6, y + 0.7, x - 0.6, y + 0.7);
-    heartShape.bezierCurveTo(x - 0.6, y + 1.1, x - 0.2, y + 1.54, x + 0.5, y + 1.9);
-    heartShape.bezierCurveTo(x + 1.2, y + 1.54, x + 1.6, y + 1.1, x + 1.6, y + 0.7);
-    heartShape.bezierCurveTo(x + 1.6, y + 0.7, x + 1.6, y, x + 1.0, y);
-    heartShape.bezierCurveTo(x + 0.7, y, x + 0.5, y + 0.5, x + 0.5, y + 0.5);
-
-    const heartGeo = new THREE.ExtrudeGeometry(heartShape, { depth: 0.38, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-    const heartMesh = new THREE.Mesh(heartGeo, new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 }));
-    heartMesh.rotation.z = Math.PI;
-    heartMesh.position.set(-0.7, 2.2, -0.19);
-    heartMesh.scale.set(0.75, 0.75, 0.75);
-    heartMesh.castShadow = true;
-    grp.add(heartMesh);
-
-    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.0, 0.35), mats.whiteTrim);
-    bMesh.position.set(0.7, 1.3, 0);
-    grp.add(bMesh);
-
-    const iMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.0, 0.35), mats.whiteTrim);
-    iMesh.position.set(1.7, 1.3, 0);
-    grp.add(iMesh);
-
-    const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.0, 0.35), mats.whiteTrim);
-    lMesh.position.set(2.7, 1.3, 0);
-    grp.add(lMesh);
+    const hs = new THREE.Shape();
+    hs.moveTo(0, -0.95);
+    hs.bezierCurveTo(-0.3, -0.6, -1.0, -0.2, -1.0, 0.35);
+    hs.bezierCurveTo(-1.0, 0.85, -0.35, 1.05, 0, 0.6);
+    hs.bezierCurveTo(0.35, 1.05, 1.0, 0.85, 1.0, 0.35);
+    hs.bezierCurveTo(1.0, -0.2, 0.3, -0.6, 0, -0.95);
+    const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.45, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), mats.signHeart);
+    heart.position.set(-1.75, 1.55, -0.22);
+    heart.castShadow = true;
+    grp.add(heart);
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0), new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load('images/logo.png'), transparent: true }));
+    logo.position.set(-1.75, 1.6, 0.3);
+    grp.add(logo);
 
     return grp;
 }
@@ -1478,20 +1518,22 @@ function createCanopyTextSign(group, x, y, z, width, height) {
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#eab308';
+    ctx.fillStyle = '#d6c9a8';
     ctx.fillRect(0, 0, 1024, 128);
-
-    ctx.font = 'bold 44px sans-serif';
-    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillStyle = '#1d3fb8';
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = 1.5;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('БІЛІМ - ИННОВАЦИЯ ЛИЦЕЙІ', 512, 42);
-
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#1e40af';
-    ctx.fillText('BILIM - INNOVATION HIGH SCHOOL', 512, 92);
+    [['БІЛІМ-ИННОВАЦИЯ', 'ЛИЦЕЙІ', 240], ['BILIM-INNOVATION', 'HIGH SCHOOL', 790]].forEach(([l1, l2, cx]) => {
+        ctx.fillText(l1, cx, 40); ctx.strokeText(l1, cx, 40);
+        ctx.fillText(l2, cx, 90); ctx.strokeText(l2, cx, 90);
+    });
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = 4;
     const textMat = new THREE.MeshBasicMaterial({ map: texture });
     const signPlate = new THREE.Mesh(new THREE.PlaneGeometry(width, height), textMat);
     signPlate.position.set(x, y, z);
@@ -1554,7 +1596,11 @@ function buildCampusTreesAndFlora() {
         createRealisticTree(tx, 0, tz, 'deciduous');
     }
 
-    for (let z of [18, 26, 34, 42]) createRealisticTree(-48, 0, z, 'pine');
+    for (let z of [13, 32, 40]) createRealisticTree(-49.5, 0, z, 'pine');
+    // From the satellite photo: pines in front of block 2, a grove behind it, pines by the guard post
+    for (const [x, z] of [[-27, 41], [-22, 45], [-17, 41], [-12, 45], [-7, 41], [-24, 47.5]]) createRealisticTree(x, 0, z, 'pine');
+    for (const [x, z] of [[-30, -40], [-24, -44], [-18, -40], [-13, -45], [-28, -47], [-20, -48], [-15, -38]]) createRealisticTree(x, 0, z, 'deciduous');
+    for (const [x, z] of [[-57, 44], [-60, 39], [-55, 36]]) createRealisticTree(x, 0, z, 'pine');
     for (let z of [-32, -26, -20, -14]) createRealisticTree(-8, 0, z, 'birch');
 
     for (let x of [12, 28, 44]) {
@@ -1870,7 +1916,7 @@ function applyEnvironment() {
     scene.fog.density = foggy ? 0.009 : state.snowing ? 0.005 : 0.0026;
 
     // Sun direction from real azimuth/elevation
-    const a = env.sun.az * Math.PI / 180, e = Math.max(elev, 2) * Math.PI / 180;
+    const a = (env.sun.az - MODEL_UP_BEARING) * Math.PI / 180, e = Math.max(elev, 2) * Math.PI / 180;
     sunLight.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(160);
     sunLight.intensity = 1.55 * smooth(-1, 12, elev) * (1 - cloud * 0.55);
     sunLight.color.copy(COLORS.sunLow).lerp(COLORS.sunHigh, smooth(2, 25, elev));
@@ -1886,6 +1932,8 @@ function applyEnvironment() {
     mats.glassLitCool.emissive.setHex(0xe0ecff).multiplyScalar(night * 0.75 * (late < 1 ? 0.15 : 1));
     mats.gymGlassLit.emissive.setHex(0xfff1c7).multiplyScalar(night * (h >= 8 && h < 22 ? 0.9 : 0));
     streetLights.forEach(l => { l.intensity = 2.6 * night; });
+    mats.signLetter.emissive.setHex(0xffffff).multiplyScalar(0.85 * night);
+    mats.signHeart.emissive.setHex(0xff1a1a).multiplyScalar(0.6 * night);
     mats.headlight.emissive.setHex(0xfff6d5).multiplyScalar(night);
     mats.taillight.emissive.setHex(0xff2020).multiplyScalar(0.2 + 0.8 * night);
     neighborMaterials.forEach(m => { m.emissive.setHex(0xffd49a).multiplyScalar(night * (late < 1 ? 0.35 : 0.9)); });
@@ -2184,7 +2232,7 @@ function buildLife() {
     const routes = [
         [[30, 19.5], [5, 19.5], [-12, 14], [-40, 13], [-40, 9.6]],      // dormitory -> main entrance
         [[60, 19.5], [20, 19.5], [8, 2], [12, -4], [14, -12]],         // dormitory -> football pitch
-        [[-36, 13], [-12, 14], [2, 24], [2, 40], [-45, 44], [-45, 26]], // courtyard loop
+        [[-36, 13], [-12, 14], [0, 20], [0, 30], [-30, 32], [-36, 20]], // courtyard loop
         [[-66, 26], [-78, 26], [-79, 38], [-66, 38], [-66, 26]],       // park around the gazebo
         [[-200, 51.2], [200, 51.2]],                                       // pavement along the avenue
         [[200, 75], [-200, 75]]
@@ -2255,6 +2303,14 @@ function pointAt(pts, s, out) {
 
 const tmpV = new THREE.Vector3();
 function updateLife(dt, t) {
+    if (flag) {
+        const p = flag.geometry.attributes.position, b = flag.userData.base;
+        for (let k = 0; k < p.count; k++) {
+            const x = b[k * 3] + 0.75; // 0 at the pole
+            p.array[k * 3 + 2] = Math.sin(x * 4 - t * 5) * 0.08 * x;
+        }
+        p.needsUpdate = true;
+    }
     movers.forEach(m => {
         m.obj.position.x += m.dir * m.speed * dt;
         if (m.obj.position.x > 380) m.obj.position.x = -380;
@@ -2415,6 +2471,7 @@ function animate(t) {
 }
 
 window.BILCampus = {
+    _fly(pos, look) { targetCamPos.set(...pos); targetCamLook.set(...look); flying = true; controls.autoRotate = false; },
     init, setView: n => setView(typeof n === 'number' ? n : VIEWS.findIndex(v => v.name === n)), sunPosition, qostanayParts, seasonOf,
     setHour(h) { state.hourOverride = h; applyEnvironment(); },
     setSeason(s) { state.seasonOverride = s; applyEnvironment(); }
