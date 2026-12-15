@@ -718,12 +718,16 @@ function createBlock2Group() {
     roof.castShadow = true;
     grp.add(roof);
 
+    // windows where the floor plans have them (js/floors.js), so the facade matches the rooms view
     for (let fl = 0; fl < 4; fl++) {
         const wy = 2.2 + fl * 3.6;
-        for (let z = -d/2 + 3.5; z <= d/2 - 3.5; z += 4.2) {
-            createClassWindow(grp, -w/2 - 0.08, wy, z, 2.0, 2.0, 'side_west');
-            createClassWindow(grp, w/2 + 0.08, wy, z, 2.0, 2.0, 'side_east');
-        }
+        const planned = (((window.BIL_FLOORS || {})[fl + 1] || {}).block2 || {}).windows || [];
+        planned.forEach(([x, z, ww, wd, side]) => {
+            const zc = z + wd / 2;
+            if (side === 'W' && fl < 2 && zc > -13 && zc < 8) return;   // behind the connecting block
+            if (side === 'W') createClassWindow(grp, -w/2 - 0.08, wy, zc, Math.min(wd, 2.4), 2.0, 'side_west');
+            if (side === 'E') createClassWindow(grp, w/2 + 0.08, wy, zc, Math.min(wd, 2.4), 2.0, 'side_east');
+        });
     }
 
     return grp;
@@ -2164,10 +2168,29 @@ function setupInteraction() {
 const FLOOR_H = { block1: 5.4, addition: 4.1, block2: 3.875 };
 let roomsGroup = null, roomsFloor = 0;
 
+function makeRoomLabel(text) {
+    const c = document.createElement('canvas'), ctx = c.getContext('2d');
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    c.width = Math.ceil(ctx.measureText(text).width) + 28; c.height = 60;
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(20, 32, 60, 0.82)';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 14, 32);
+    const tex = new THREE.CanvasTexture(c);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    sp.scale.set(c.width / 60 * 1.1, 1.1, 1);
+    sp.renderOrder = 10;
+    return sp;
+}
+
 function showFloor(f) {
     if (roomsGroup) {
         scene.remove(roomsGroup);
-        roomsGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        roomsGroup.traverse(o => {
+            if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); }
+            else if (o.geometry) o.geometry.dispose();
+        });
         roomsGroup = null;
     }
     roomsFloor = f;
@@ -2182,26 +2205,51 @@ function showFloor(f) {
 
     roomsGroup = new THREE.Group();
     const unit = new THREE.BoxGeometry(1, 1, 1);
-    const WALL_H = 2.4; // cut-away height so the rooms read from above
+    const WALL_H = 2.4, SILL = 0.9, DOOR_H = 2.1; // walls cut away at 2.4 m so the rooms read from above
+    const names = window.BIL_ROOM_NAMES || {};
+    if (!mats.doorLeaf) mats.doorLeaf = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 });
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    // one instanced box per list; place(item, i) sets m
+    const boxes = (list, mat, place) => {
+        const mesh = new THREE.InstancedMesh(unit, mat, Math.max(list.length, 1));
+        mesh.count = list.length;
+        list.forEach((it, i) => { place(it); mesh.setMatrixAt(i, m); });
+        mesh.castShadow = mesh.receiveShadow = true;
+        return mesh;
+    };
+    const box = (x, y, z, w, h, d) => m.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(w, h, d));
     Object.keys(plan).forEach(k => {
-        const cfg = campusConfig[k], base = (f - 1) * FLOOR_H[k], g = new THREE.Group();
-        if (base > 0) {
-            const below = new THREE.Mesh(new THREE.BoxGeometry(cfg.width, base, cfg.depth), mats.roomBelow);
-            below.position.y = base / 2;
+        const cfg = campusConfig[k], base = (f - 1) * FLOOR_H[k] + 0.2, g = new THREE.Group(), p = plan[k];
+        if (base > 0.2) {
+            const below = new THREE.Mesh(new THREE.BoxGeometry(cfg.width, base - 0.2, cfg.depth), mats.roomBelow);
+            below.position.y = (base - 0.2) / 2;
             g.add(below);
         }
         const slab = new THREE.Mesh(new THREE.BoxGeometry(cfg.width, 0.2, cfg.depth), mats.roomFloor);
-        slab.position.y = base + 0.1;
+        slab.position.y = base - 0.1;
         slab.receiveShadow = true;
         g.add(slab);
-        const walls = new THREE.InstancedMesh(unit, mats.roomWall, plan[k].length);
-        const m = new THREE.Matrix4();
-        plan[k].forEach(([x, z, w, d], i) => {
-            m.makeScale(w, WALL_H, d).setPosition(x + w / 2, base + 0.2 + WALL_H / 2, z + d / 2);
-            walls.setMatrixAt(i, m);
+        g.add(boxes(p.walls, mats.roomWall, ([x, z, w, d]) => box(x + w / 2, base + WALL_H / 2, z + d / 2, w, WALL_H, d)));
+        // windows: wall below the sill, glass above it
+        g.add(boxes(p.windows, mats.roomWall, ([x, z, w, d]) => box(x + w / 2, base + SILL / 2, z + d / 2, w, SILL, d)));
+        g.add(boxes(p.windows, mats.glass, ([x, z, w, d]) => {
+            const along = w > d;
+            box(x + w / 2, base + (SILL + WALL_H) / 2, z + d / 2, along ? w : 0.08, WALL_H - SILL, along ? 0.08 : d);
+        }));
+        // doors: lintel over the opening, leaf standing open about 70 degrees from its hinge
+        g.add(boxes(p.doors, mats.roomWall, ([x, z, w, d]) => box(x + w / 2, base + (DOOR_H + WALL_H) / 2, z + d / 2, w, WALL_H - DOOR_H, d)));
+        g.add(boxes(p.doors, mats.doorLeaf, ([x, z, w, d]) => {
+            const along = w > d, L = Math.max(w, d) - 0.1, a = along ? 1.2 : Math.PI / 2 + 1.2;
+            const hx = along ? x + 0.05 : x + w / 2, hz = along ? z + d / 2 : z + 0.05;
+            q.setFromAxisAngle(up, -a);
+            m.compose(new THREE.Vector3(hx + Math.cos(a) * L / 2, base + DOOR_H / 2, hz + Math.sin(a) * L / 2), q, new THREE.Vector3(L, DOOR_H, 0.05));
+        }));
+        // labels: temporary number, or the name sent for it (js/room-names.js)
+        p.rooms.forEach(r => {
+            const label = makeRoomLabel(names[r.id] || r.id);
+            label.position.set(r.x, base + WALL_H + 0.8, r.z);
+            g.add(label);
         });
-        walls.castShadow = walls.receiveShadow = true;
-        g.add(walls);
         g.position.set(cfg.posX, 0, cfg.posZ);
         roomsGroup.add(g);
     });
