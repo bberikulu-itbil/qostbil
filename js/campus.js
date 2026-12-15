@@ -212,11 +212,9 @@ function createMaterials() {
     mats.windowSill = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25 });
     mats.blindsInterior = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.6 }); // Horizontal blinds
     mats.glass = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        metalness: 0.9,
-        roughness: 0.08,
-        transparent: true,
-        opacity: 0.72,
+        color: 0x4f86b5,
+        metalness: 0.35,
+        roughness: 0.12,
         emissive: 0x000000
     });
     mats.glassLit = mats.glass.clone();
@@ -224,11 +222,9 @@ function createMaterials() {
     windowMaterials.push(mats.glass, mats.glassLit, mats.glassLitCool);
 
     mats.gymGlass = new THREE.MeshStandardMaterial({
-        color: 0x60a5fa,
-        metalness: 0.92,
-        roughness: 0.06,
-        transparent: true,
-        opacity: 0.76,
+        color: 0x5b93c4,
+        metalness: 0.35,
+        roughness: 0.1,
         emissive: 0x000000
     });
     mats.gymGlassLit = mats.gymGlass.clone();
@@ -251,6 +247,12 @@ function createMaterials() {
     mats.hedge = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 });
     mats.snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
 
+    mats.headlight = new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0x000000 });
+    mats.taillight = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x000000 });
+    mats.nbRoof = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 });
+    mats.nbRoofPitched = new THREE.MeshStandardMaterial({ color: 0x7c3a2d, roughness: 0.6 });
+    mats.cloud = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92, depthWrite: false });
+
     // Vehicles
     mats.carRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6, roughness: 0.25 });
     mats.carWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.3 });
@@ -266,26 +268,32 @@ function buildTerritoryAndRoadways() {
     terr.receiveShadow = true;
     scene.add(terr);
 
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(280, 160), mats.outerGrass);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), mats.outerGrass);
     outer.rotation.x = -Math.PI / 2;
     outer.position.y = -0.01;
     outer.receiveShadow = true;
     scene.add(outer);
 
     // Front Highway
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(280, 22), mats.highwayAsphalt);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(760, 22), mats.highwayAsphalt);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.015, 63);
     road.receiveShadow = true;
     scene.add(road);
 
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let x = -135; x < 135; x += 8) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.25), whiteLineMat);
-        dash.rotation.x = -Math.PI / 2;
-        dash.position.set(x, 0.025, 63);
-        scene.add(dash);
+    for (let x = -375; x < 375; x += 8) {
+        for (const lz of [58, 68]) {
+            const dash = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.25), whiteLineMat);
+            dash.rotation.x = -Math.PI / 2;
+            dash.position.set(x, 0.05, lz);
+            scene.add(dash);
+        }
     }
+    // Median between the two carriageways of the avenue
+    const median = new THREE.Mesh(new THREE.BoxGeometry(760, 0.25, 1.6), mats.curb);
+    median.position.set(0, 0.12, 63);
+    scene.add(median);
 
     const southWalk = new THREE.Mesh(new THREE.PlaneGeometry(200, 3.5), mats.concrete);
     southWalk.rotation.x = -Math.PI / 2;
@@ -1593,6 +1601,13 @@ function createRealisticTree(x, y, z, type) {
             tree.add(cone);
         }
     } else {
+        for (let k = 0; k < 4; k++) {
+            const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 2.4, 5), trunkMat);
+            const a = k * Math.PI / 2 + 0.4;
+            br.position.set(Math.cos(a) * 0.45, trunkH + 0.6, Math.sin(a) * 0.45);
+            br.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6);
+            tree.add(br);
+        }
         const foliageColor = type === 'birch' ? mats.treeLeaves : mats.bushGreen;
         for (let b = 0; b < 4; b++) {
             const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 - b * 0.2), foliageColor);
@@ -1639,8 +1654,6 @@ function buildVehicles() {
     createCar(-18, 14, mats.carWhite, Math.PI / 2);
     createCar(-5, 14, mats.carRed, Math.PI / 2);
     createCar(8, 14, mats.carDark, Math.PI / 2);
-    createCar(-40, 60, mats.carWhite, Math.PI / 2);
-    createCar(30, 66, mats.carRed, -Math.PI / 2);
 }
 
 function createCar(x, z, carMat, rotY) {
@@ -1664,9 +1677,19 @@ function createCar(x, z, carMat, rotY) {
         }
     }
 
+    for (const hx of [-0.65, 0.65]) {
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.06), mats.headlight);
+        head.position.set(hx, 0.85, 2.12);
+        car.add(head);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.06), mats.taillight);
+        tail.position.set(hx, 0.85, -2.12);
+        car.add(tail);
+    }
+
     car.position.set(x, 0, z);
     car.rotation.y = rotY;
     scene.add(car);
+    return car;
 }
 
 // =========================================================================
@@ -1781,7 +1804,7 @@ const SEASON_LOOKS = {
     snow: {
         grass: 0xeef3f8, outerGrass: 0xe2e8ef, footballTurf: 0xe9eff5, tartanWorkout: 0xe9eef4,
         basketballCourt: 0xe6ecf2, volleyballCourt: 0xe6ecf2, flatRoof: 0xf1f5f9, redHippedRoof: 0xe8e4e6,
-        warehouseRoof: 0xeef2f6, gazeboRoof: 0xeae6e8, kppBlueRoof: 0xe9eef5, hedge: 0xe5ebf1, pineLeaves: 0x1d4a33
+        warehouseRoof: 0xeef2f6, nbRoof: 0xeef2f6, nbRoofPitched: 0xe9e5e6, gazeboRoof: 0xeae6e8, kppBlueRoof: 0xe9eef5, hedge: 0xe5ebf1, pineLeaves: 0x1d4a33
     },
     spring: { grass: 0x4e9a48, outerGrass: 0x3f7f3b, treeLeaves: 0x86efac, bushGreen: 0x4ade80, hedge: 0x22c55e },
     summer: {},
@@ -1863,6 +1886,10 @@ function applyEnvironment() {
     mats.glassLitCool.emissive.setHex(0xe0ecff).multiplyScalar(night * 0.75 * (late < 1 ? 0.15 : 1));
     mats.gymGlassLit.emissive.setHex(0xfff1c7).multiplyScalar(night * (h >= 8 && h < 22 ? 0.9 : 0));
     streetLights.forEach(l => { l.intensity = 2.6 * night; });
+    mats.headlight.emissive.setHex(0xfff6d5).multiplyScalar(night);
+    mats.taillight.emissive.setHex(0xff2020).multiplyScalar(0.2 + 0.8 * night);
+    neighborMaterials.forEach(m => { m.emissive.setHex(0xffd49a).multiplyScalar(night * (late < 1 ? 0.35 : 0.9)); });
+    clouds.forEach(c => { c.userData.day = day > 0.25; });
     stars.material.opacity = (1 - smooth(-14, -4, elev)) * (1 - cloud);
     stars.visible = stars.material.opacity > 0.02;
 
@@ -1871,7 +1898,8 @@ function applyEnvironment() {
         : w ? isSnowCode(w.code) : false;
     snowfall.visible = state.snowing;
 
-    updateHud(env, elev, w);
+    lifeNight = night; lifeHour = h + env.parts.min / 60;
+    updateHud(env, elev);
     return env;
 }
 
@@ -1933,46 +1961,44 @@ function fetchWeather() {
 // HUD (optional elements on the page)
 // =========================================================================
 function $(id) { return document.getElementById(id); }
-function updateHud(env, elev, w) {
-    const p = env.parts, pad = n => String(n).padStart(2, '0');
-    const phase = elev < -6 ? 'Түн' : elev < 6 ? (p.h < 12 ? 'Таң' : 'Ымырт') : 'Күндіз';
-    const icon = elev < -6 ? '🌙' : elev < 6 ? (p.h < 12 ? '🌅' : '🌇') : (env.look === 'snow' ? '❄️' : '☀️');
-    if ($('hud-time')) $('hud-time').textContent = pad(p.h) + ':' + pad(p.min);
-    if ($('hud-date')) $('hud-date').textContent = p.d + ' ' + MONTHS[p.m - 1];
-    if ($('hud-phase')) $('hud-phase').textContent = icon + ' ' + phase + ' · ' + SEASON_NAMES[env.season];
-    if ($('hud-weather')) {
-        $('hud-weather').textContent = w && w.temp != null ? Math.round(w.temp) + '°C · ' + weatherText(w.code) : '';
+function updateHud(env, elev) {
+    const isNight = elev < -4;
+    const dn = $('btn-daynight');
+    if (dn) {
+        dn.textContent = isNight ? '☀️ Күндіз' : '🌙 Түн';
+        dn.setAttribute('aria-label', isNight ? 'Күндізгі көрініске ауысу' : 'Түнгі көрініске ауысу');
     }
-    if ($('hud-mode')) {
-        const live = state.hourOverride == null && !state.seasonOverride;
-        $('hud-mode').textContent = live ? 'Қостанай уақыты · нақты' : 'Алдын ала көру режимі';
-        $('hud-mode').classList.toggle('is-preview', !live);
-    }
-    if ($('time-slider') && state.hourOverride == null) $('time-slider').value = p.h + p.min / 60;
+    const live = state.hourOverride == null && !state.seasonOverride;
+    if ($('env-live')) $('env-live').hidden = live;
+    if ($('time-slider') && state.hourOverride == null) $('time-slider').value = env.parts.h + env.parts.min / 60;
     document.querySelectorAll('[data-season]').forEach(b => b.classList.toggle('is-active', b.dataset.season === (state.seasonOverride || '')));
 }
 
 // =========================================================================
 // INTERACTION: hover names, click for info, fly-to views
 // =========================================================================
-const VIEWS = {
-    overview:   [[0, 85, 120], [0, 4, 0]],
-    satellite:  [[0, 170, 0.1], [0, 0, 0]],
-    entrance:   [[-40, 9, 30], [-40, 4.2, 5]],
-    block2_end: [[-26, 4.5, 32], [-14, 8, 16]],
-    dormitory:  [[44, 28, 42], [44, 10, 10]],
-    sport:      [[38, 30, -2], [36, 1, -32]],
-    park:       [[-56, 10, 48], [-72, 3, 32]],
-    warehouse:  [[-63, 20, -18], [-63, 4.5, -39]]
-};
+const VIEWS = [
+    { name: 'Жалпы көрініс',     pos: [0, 85, 120],    look: [0, 4, 0] },
+    { name: 'Басты кіреберіс',   pos: [-40, 9, 32],    look: [-40, 4.2, 5] },
+    { name: 'Даңғыл жақтан',     pos: [-22, 3.4, 69],  look: [-36, 6, 5] },
+    { name: '2-корпус',          pos: [-2, 14, 40],    look: [-18, 8, 0] },
+    { name: 'Ішкі аула',         pos: [12, 16, 40],    look: [-6, 4, -2] },
+    { name: 'Жатақхана',         pos: [44, 28, 46],    look: [44, 10, 10] },
+    { name: 'Спорт алаңдары',    pos: [38, 30, -2],    look: [36, 1, -32] },
+    { name: 'Саябақ',            pos: [-56, 10, 48],   look: [-72, 3, 32] },
+    { name: 'Жоғарыдан',         pos: [0, 190, 0.1],   look: [0, 0, 0] },
+    { name: 'Аудан',             pos: [160, 140, 220], look: [0, 0, 0] }
+];
+let viewIndex = 0;
 
-function setView(name) {
-    const v = VIEWS[name];
-    if (!v) return;
-    targetCamPos.set(...v[0]);
-    targetCamLook.set(...v[1]);
+function setView(i) {
+    viewIndex = (i + VIEWS.length) % VIEWS.length;
+    const v = VIEWS[viewIndex];
+    targetCamPos.set(...v.pos);
+    targetCamLook.set(...v.look);
     flying = true;
     controls.autoRotate = false;
+    if ($('view-name')) $('view-name').textContent = v.name;
 }
 
 function focusObject(key) {
@@ -2045,7 +2071,13 @@ function setupInteraction() {
     el.addEventListener('pointerleave', () => { if (tip) tip.hidden = true; });
     controls.addEventListener('start', () => { flying = false; controls.autoRotate = false; });
 
-    document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    document.querySelectorAll('[data-view-step]').forEach(b => b.addEventListener('click', () => setView(viewIndex + +b.dataset.viewStep)));
+    const dn = $('btn-daynight');
+    if (dn) dn.addEventListener('click', () => {
+        const env = computeEnvironment(new Date());
+        state.hourOverride = env.sun.alt < -4 ? 13 : 22;
+        applyEnvironment();
+    });
     document.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => {
         state.seasonOverride = b.dataset.season || null;
         applyEnvironment();
@@ -2056,6 +2088,203 @@ function setupInteraction() {
     if (live) live.addEventListener('click', () => { state.hourOverride = null; state.seasonOverride = null; applyEnvironment(); });
     const close = document.querySelector('[data-info-close]');
     if (close) close.addEventListener('click', () => { $('campus-info').hidden = true; });
+}
+
+// =========================================================================
+// NEIGHBOURHOOD: simple houses around the campus, as on the city map
+// =========================================================================
+const neighborMaterials = [];
+const clouds = [];
+let lifeNight = 0, lifeHour = 12;
+
+// One facade texture (window grid) and a matching glow map for lit windows at night.
+function facadeTextures() {
+    const N = 8, S = 64, c1 = document.createElement('canvas'), c2 = document.createElement('canvas');
+    c1.width = c1.height = c2.width = c2.height = N * S;
+    const a = c1.getContext('2d'), b = c2.getContext('2d');
+    a.fillStyle = '#d6d3cc'; a.fillRect(0, 0, N * S, N * S);
+    b.fillStyle = '#000'; b.fillRect(0, 0, N * S, N * S);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const x = i * S + 16, y = j * S + 14;
+        a.fillStyle = '#4b5d73'; a.fillRect(x, y, 32, 34);
+        if (Math.random() < 0.45) { b.fillStyle = Math.random() < 0.7 ? '#ffcf87' : '#dbe8ff'; b.fillRect(x, y, 32, 34); }
+    }
+    const t1 = new THREE.CanvasTexture(c1), t2 = new THREE.CanvasTexture(c2);
+    [t1, t2].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+    t1.encoding = THREE.sRGBEncoding;
+    return [t1, t2];
+}
+
+function wallMaterial(tex, glow, cellsX, floors, tint) {
+    const map = tex.clone(), em = glow.clone();
+    [map, em].forEach(t => { t.needsUpdate = true; t.repeat.set(cellsX / 8, floors / 8); });
+    const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0x000000, color: tint, roughness: 0.8 });
+    neighborMaterials.push(m);
+    return m;
+}
+
+function buildNeighborhood() {
+    const [tex, glow] = facadeTextures();
+    // [x, z, width(X), depth(Z), floors, roof, wall tint]
+    const houses = [
+        // North, behind the campus
+        [-160, -95, 90, 40, 3, 'flat', 0xd9d4ca], [-65, -92, 60, 24, 3, 'pitched', 0xe7ded0],
+        [8, -86, 40, 14, 3, 'pitched', 0xd6dde6], [62, -95, 52, 18, 4, 'pitched', 0xe5d5c5],
+        [150, -100, 80, 30, 5, 'flat', 0xcfd6df], [-10, -125, 30, 20, 2, 'flat', 0xd9d4ca],
+        // West and east
+        [-140, -10, 30, 60, 4, 'flat', 0xe3dccf], [-150, 38, 40, 20, 3, 'flat', 0xd6dde6],
+        [138, 8, 20, 72, 5, 'flat', 0xe7ded0], [132, -38, 30, 18, 2, 'flat', 0xd9d4ca],
+        // South, across the avenue
+        [60, 102, 92, 18, 5, 'flat', 0xcfd6df], [-12, 122, 18, 56, 5, 'flat', 0xe5d5c5],
+        [-92, 104, 50, 20, 3, 'pitched', 0xe7ded0], [-165, 100, 30, 30, 2, 'pitched', 0xd6dde6],
+        [152, 110, 40, 20, 4, 'flat', 0xe3dccf], [-60, 150, 60, 18, 5, 'flat', 0xd9d4ca]
+    ];
+    houses.forEach(([x, z, w, d, floors, roof, tint]) => {
+        const h = floors * 3.2;
+        const mx = wallMaterial(tex, glow, d / 3.2, floors, tint);
+        const mz = wallMaterial(tex, glow, w / 3.2, floors, tint);
+        const top = roof === 'flat' ? mats.nbRoof : mats.nbRoofPitched;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mx, mx, top, top, mz, mz]);
+        body.position.set(x, h / 2, z);
+        body.receiveShadow = true;
+        scene.add(body);
+        if (roof === 'pitched') {
+            const r = new THREE.Mesh(createHippedRoofGeometryEW(w + 0.6, 3.2, d + 0.6, Math.min(4, d / 3)), mats.nbRoofPitched);
+            r.position.set(x, h, z);
+            scene.add(r);
+        }
+    });
+
+    // Streets behind and in front of the houses
+    [[0, -62, 760, 9], [0, 88, 760, 8], [112, 0, 9, 300], [-118, 0, 9, 300]].forEach(([x, z, w, d]) => {
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mats.asphalt);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(x, 0.01, z);
+        road.receiveShadow = true;
+        scene.add(road);
+    });
+}
+
+// =========================================================================
+// LIFE: traffic on the avenue, students walking, drifting clouds
+// =========================================================================
+const movers = [];
+const people = [];
+
+function buildLife() {
+    // Traffic: eastbound lane z=60.5, westbound z=65.5
+    const carMats = [mats.carWhite, mats.carRed, mats.carDark, mats.carWhite, mats.slateGrey, mats.carDark];
+    for (let i = 0; i < 10; i++) {
+        const east = i % 2 === 0;
+        const car = createCar(-360 + i * 72, east ? 60.5 : 65.5, carMats[i % carMats.length], east ? Math.PI / 2 : -Math.PI / 2);
+        movers.push({ obj: car, dir: east ? 1 : -1, speed: 9 + (i * 7 % 5) });
+    }
+
+    // Students (navy uniform) and passers-by on the pavement
+    const routes = [
+        [[30, 19.5], [5, 19.5], [-12, 14], [-40, 13], [-40, 9.6]],      // dormitory -> main entrance
+        [[60, 19.5], [20, 19.5], [8, 2], [12, -4], [14, -12]],         // dormitory -> football pitch
+        [[-36, 13], [-12, 14], [2, 24], [2, 40], [-45, 44], [-45, 26]], // courtyard loop
+        [[-66, 26], [-78, 26], [-79, 38], [-66, 38], [-66, 26]],       // park around the gazebo
+        [[-200, 51.2], [200, 51.2]],                                       // pavement along the avenue
+        [[200, 75], [-200, 75]]
+    ];
+    const body = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.8 });
+    const coat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48f, roughness: 0.8 });
+    const legs = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+    for (let i = 0; i < 26; i++) {
+        const r = i % routes.length, street = r >= 4;
+        const p = makePerson(street ? coat : body, skin, legs);
+        const pts = routes[r].map(([x, z]) => new THREE.Vector3(x + (Math.random() - 0.5) * 1.4, 0, z + (Math.random() - 0.5) * 1.4));
+        people.push({ obj: p, pts, len: pathLength(pts), s: Math.random() * 400, speed: 1.1 + Math.random() * 0.5, dir: Math.random() < 0.5 ? 1 : -1, campus: !street });
+        scene.add(p);
+    }
+
+    // Clouds
+    for (let i = 0; i < 9; i++) {
+        const c = new THREE.Group();
+        for (let k = 0; k < 5; k++) {
+            const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(6 + Math.random() * 6, 1), mats.cloud);
+            puff.position.set(k * 7 - 14, Math.random() * 3, (Math.random() - 0.5) * 8);
+            c.add(puff);
+        }
+        c.position.set(-300 + i * 70, 115 + Math.random() * 20, -220 + Math.random() * 440);
+        clouds.push(c);
+        scene.add(c);
+    }
+}
+
+function makePerson(torsoMat, skinMat, legMat) {
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28), torsoMat);
+    torso.position.y = 1.18;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), skinMat);
+    head.position.y = 1.65;
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.14), legMat);
+    bag.position.set(0, 1.2, -0.2);
+    g.add(torso, head, bag);
+    g.userData.legs = [-0.11, 0.11].map(x => {
+        const hip = new THREE.Group();
+        hip.position.set(x, 0.87, 0);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.85, 0.17), legMat);
+        leg.position.y = -0.43;
+        hip.add(leg);
+        g.add(hip);
+        return hip;
+    });
+    g.traverse(o => { o.castShadow = true; });
+    return g;
+}
+
+function pathLength(pts) {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
+    return L;
+}
+
+function pointAt(pts, s, out) {
+    for (let i = 1; i < pts.length; i++) {
+        const seg = pts[i].distanceTo(pts[i - 1]);
+        if (s <= seg) return { pos: out.copy(pts[i - 1]).lerp(pts[i], s / seg), from: pts[i - 1], to: pts[i] };
+        s -= seg;
+    }
+    const n = pts.length;
+    return { pos: out.copy(pts[n - 1]), from: pts[n - 2], to: pts[n - 1] };
+}
+
+const tmpV = new THREE.Vector3();
+function updateLife(dt, t) {
+    movers.forEach(m => {
+        m.obj.position.x += m.dir * m.speed * dt;
+        if (m.obj.position.x > 380) m.obj.position.x = -380;
+        if (m.obj.position.x < -380) m.obj.position.x = 380;
+    });
+
+    // Students are outside 07:30–21:30; passers-by until midnight.
+    const h = lifeHour;
+    people.forEach(p => {
+        const out = p.campus ? h >= 7.5 && h < 21.5 : h >= 7 && h < 24;
+        p.obj.visible = out;
+        if (!out) return;
+        p.s += p.dir * p.speed * dt;
+        if (p.s > p.len) { p.s = p.len; p.dir = -1; }      // turn back at the end of the route
+        if (p.s < 0) { p.s = 0; p.dir = 1; }
+        const at = pointAt(p.pts, p.s, tmpV);
+        p.obj.position.copy(at.pos);
+        const dx = (at.to.x - at.from.x) * p.dir, dz = (at.to.z - at.from.z) * p.dir;
+        p.obj.rotation.y = Math.atan2(dx, dz);
+        const swing = Math.sin(t * 7 * p.speed + p.len) * 0.5;
+        p.obj.userData.legs[0].rotation.x = swing;
+        p.obj.userData.legs[1].rotation.x = -swing;
+    });
+
+    const below = camera.position.y < 100; // clouds would block the top-down views
+    clouds.forEach(c => {
+        c.visible = c.userData.day && below;
+        c.position.x += dt * 2.5;
+        if (c.position.x > 340) c.position.x = -340;
+    });
 }
 
 // =========================================================================
@@ -2106,12 +2335,12 @@ function init(el) {
     scene.fog = new THREE.FogExp2(0x87c8ef, 0.0026);
 
     const w = container.clientWidth, h = container.clientHeight;
-    camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1200);
+    camera = new THREE.PerspectiveCamera(45, w / h, 1, 1400);
     const startView = w < 700 ? [[0, 105, 150]] : [[0, 85, 120]];
     camera.position.set(...startView[0]);
     targetCamPos.copy(camera.position);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }); // log depth stops thin road markings flickering
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, w < 768 ? 1.5 : 2));
     renderer.shadowMap.enabled = true;
@@ -2139,6 +2368,8 @@ function init(el) {
     buildCampusTreesAndFlora();
     buildVehicles();
     buildSkyExtras();
+    buildNeighborhood();
+    buildLife();
 
     setupInteraction();
     applyEnvironment();
@@ -2167,8 +2398,9 @@ function animate(t) {
     if (!visible) return;
 
     if (flying) {
-        camera.position.lerp(targetCamPos, 0.06);
-        controls.target.lerp(targetCamLook, 0.06);
+        const k = 1 - Math.exp(-dt * 3);
+        camera.position.lerp(targetCamPos, k);
+        controls.target.lerp(targetCamLook, k);
         if (camera.position.distanceTo(targetCamPos) < 0.3) flying = false;
     }
     controls.update();
@@ -2178,11 +2410,12 @@ function animate(t) {
         barrierArm.rotation.z += (target - barrierArm.rotation.z) * 0.1;
     }
     updateSnowfall(dt, t / 1000);
+    updateLife(dt, t / 1000);
     renderer.render(scene, camera);
 }
 
 window.BILCampus = {
-    init, setView, sunPosition, qostanayParts, seasonOf,
+    init, setView: n => setView(typeof n === 'number' ? n : VIEWS.findIndex(v => v.name === n)), sunPosition, qostanayParts, seasonOf,
     setHour(h) { state.hourOverride = h; applyEnvironment(); },
     setSeason(s) { state.seasonOverride = s; applyEnvironment(); }
 };

@@ -180,12 +180,15 @@ a.card-img:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 .campus-intro p { color: #cbd5e1; margin-bottom: 18px; }
 .campus-intro .eyebrow { color: #fdba74; }
 .campus-intro .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.campus-hud { position: absolute; top: 20px; right: 20px; padding: 14px 18px; z-index: 2; text-align: right; min-width: 200px; }
-.campus-hud .time { font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.campus-hud .row { font-size: .9rem; color: #e2e8f0; }
-.campus-hud .mode { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: #86efac; margin-top: 6px; }
-.campus-hud .mode.is-preview { color: #fdba74; }
-.campus-panel { position: absolute; right: 20px; bottom: 78px; width: 330px; padding: 16px; z-index: 2; font-size: .88rem; display: none; }
+.campus-toolbar { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+.campus-toolbar > * { pointer-events: auto; }
+.campus-toolbar .chip { padding: 10px 16px; font-size: .92rem; border-radius: 999px; background: rgba(10,15,28,.66); color: #fff; }
+.campus-toolbar .chip:hover { background: var(--orange); }
+.view-switch { display: flex; align-items: center; border-radius: 999px; padding: 4px; }
+.view-switch button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.view-switch button:hover { background: var(--orange); }
+.view-switch span { min-width: 150px; text-align: center; font-weight: 700; padding: 0 10px; }
+.campus-panel { position: absolute; left: 16px; top: 74px; width: 330px; max-width: calc(100% - 32px); padding: 16px; z-index: 3; font-size: .88rem; display: none; }
 .campus-panel.is-open { display: block; }
 .campus-panel h2 { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #94a3b8; margin: 0 0 8px; }
 .campus-panel .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
@@ -194,7 +197,6 @@ a.card-img:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 .chip.is-active { background: var(--orange); border-color: var(--orange); color: #fff; }
 .campus-panel input[type=range] { width: 100%; accent-color: var(--orange); margin: 0 0 14px; }
 .campus-panel .live { width: 100%; justify-content: center; padding: 9px; font-size: .88rem; }
-.panel-toggle { position: absolute; right: 20px; bottom: 24px; z-index: 3; padding: 10px 16px; font-size: .9rem; }
 .campus-tip { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; background: rgba(10,15,28,.85); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .campus-info { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); width: min(380px, calc(100% - 40px)); padding: 0; overflow: hidden; z-index: 4; }
 .campus-info img { width: 100%; aspect-ratio: 16/8; object-fit: cover; }
@@ -212,10 +214,10 @@ a.card-img:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
   .campus { height: auto; min-height: 0; display: flex; flex-direction: column; }
   #campus-canvas { position: relative; height: 62svh; min-height: 380px; }
   .campus-intro { position: relative; left: auto; bottom: auto; max-width: none; margin: 0; border-radius: 0; border: 0; background: var(--graphite); backdrop-filter: none; order: 2; }
-  .campus-hud { top: 12px; right: 12px; padding: 10px 14px; min-width: 0; }
-  .campus-hud .time { font-size: 1.5rem; }
-  .panel-toggle { right: auto; bottom: auto; left: 12px; top: 12px; }
-  .campus-panel { top: 60px; left: 12px; right: 12px; bottom: auto; width: auto; }
+      .campus-toolbar { top: 10px; left: 10px; right: 10px; gap: 6px; }
+  .campus-toolbar .chip { padding: 8px 12px; font-size: .85rem; }
+  .view-switch span { min-width: 120px; font-size: .88rem; }
+  .campus-panel { top: 116px; left: 10px; width: auto; right: 10px; }
   .campus-hint { bottom: auto; top: calc(62svh - 30px); }
 }
 @media (max-width: 900px) and (min-height: 0) { .campus-hint { display: none; } }
