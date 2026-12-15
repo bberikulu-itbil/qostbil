@@ -260,6 +260,7 @@ function createMaterials() {
     mats.cloud = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92, depthWrite: false });
 
     // Vehicles
+    mats.gatePillar = new THREE.MeshStandardMaterial({ color: 0x8f4b3a, roughness: 0.85 });
     mats.roomWall = new THREE.MeshStandardMaterial({ color: 0xe9e3d6, roughness: 0.8 });
     mats.roomFloor = new THREE.MeshStandardMaterial({ color: 0xd9c4a0, roughness: 0.7 });
     mats.roomBelow = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.8 });
@@ -614,15 +615,18 @@ function createEntranceGroup() {
     grp.add(pOut, pIn);
 
     // Kazakhstan flag on a short wall bracket by the big hall window
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2), mats.whiteTrim);
-    pole.rotation.x = Math.PI / 4;
-    pole.position.set(-3.2, 6.2, 0.8);
-    grp.add(pole);
+    const bracket = new THREE.Group();
+    bracket.position.set(-3.2, 5.4, 0.05);
+    bracket.rotation.x = Math.PI / 5;              // leans out from the wall
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.4), mats.whiteTrim);
+    pole.position.y = 1.2;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mats.yellowCanopy);
+    finial.position.y = 2.42;
     flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75, 12, 1), new THREE.MeshStandardMaterial({ map: flagTexture(), side: THREE.DoubleSide, roughness: 0.8 }));
-    flag.rotation.y = Math.PI / 2;
-    flag.position.set(-3.2, 6.6, 1.95);
+    flag.position.set(0.77, 1.97, 0);              // hoist (the ornament) along the pole, top at the finial
     flag.userData.base = flag.geometry.attributes.position.array.slice();
-    grp.add(flag);
+    bracket.add(pole, finial, flag);
+    grp.add(bracket);
 
     return grp;
 }
@@ -1507,7 +1511,19 @@ function createCanopyTextSign(group, x, y, z, width, height) {
     const texture = new THREE.CanvasTexture(canvas);
     texture.encoding = THREE.sRGBEncoding;
     texture.anisotropy = 4;
-    const textMat = new THREE.MeshBasicMaterial({ map: texture });
+    // Letters only, on black: the lit part of the sign at night
+    const glow = document.createElement('canvas');
+    glow.width = 1024; glow.height = 128;
+    const g = glow.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 128);
+    g.font = ctx.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#b9ccff';
+    [['БІЛІМ-ИННОВАЦИЯ', 'ЛИЦЕЙІ', 240], ['BILIM-INNOVATION', 'HIGH SCHOOL', 790]].forEach(([l1, l2, cx]) => {
+        g.fillText(l1, cx, 40); g.fillText(l2, cx, 90);
+    });
+    const glowTex = new THREE.CanvasTexture(glow);
+    glowTex.encoding = THREE.sRGBEncoding;
+    const textMat = new THREE.MeshStandardMaterial({ map: texture, emissiveMap: glowTex, emissive: 0x000000, roughness: 0.6 });
+    mats.canopyText = textMat;
     const signPlate = new THREE.Mesh(new THREE.PlaneGeometry(width, height), textMat);
     signPlate.position.set(x, y, z);
     group.add(signPlate);
@@ -1559,9 +1575,35 @@ function buildFenceAndPerimeter() {
     addFenceRun(minX, minZ, maxX, minZ);
     addFenceRun(minX, minZ, minX, maxZ);
     addFenceRun(maxX, minZ, maxX, maxZ);
-    addFenceRun(-99.9, maxZ, -50.9, maxZ);   // gaps: west road, main gate, east gate
-    addFenceRun(-44.4, maxZ, 41.7, maxZ);
-    addFenceRun(52.4, maxZ, maxX, maxZ);
+    // Front: three gates. West - lorries only, open; main - wicket for people (open) and a sliding
+    // vehicle gate that is usually shut; dormitory - people only, always shut.
+    addFenceRun(-99.9, maxZ, -52.4, maxZ);
+    addFenceRun(-44.4, maxZ, 46.3, maxZ);
+    addFenceRun(47.7, maxZ, maxX, maxZ);
+    const pillarGeo = new THREE.BoxGeometry(0.45, 2.5, 0.45);
+    [-105.5, -99.9, -52.4, -50.9, -44.4, 46.3, 47.7].forEach(x => {
+        const p = new THREE.Mesh(pillarGeo, mats.gatePillar);
+        p.position.set(x, 1.25, maxZ);
+        p.castShadow = true;
+        scene.add(p);
+    });
+    const leaf = (hx, len, angle) => {          // gate leaf hinged at (hx, maxZ), turned by angle from closed
+        const t = tex.clone(); t.needsUpdate = true; t.repeat.set(len / STEP, 1);
+        t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+        const m = panelMat.clone(); m.map = m.alphaMap = t;
+        const pivot = new THREE.Group();
+        pivot.position.set(hx, 0, maxZ);
+        pivot.rotation.y = angle;
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(len), H), m);
+        panel.position.set(len / 2, H / 2 + 0.05, 0);
+        pivot.add(panel);
+        scene.add(pivot);
+    };
+    leaf(-105.3, 2.7, Math.PI / 2);   // west gate, both leaves swung open inwards
+    leaf(-100.1, -2.7, -Math.PI / 2);
+    leaf(-52.2, 1.2, Math.PI / 2.4);  // main wicket, open
+    leaf(-50.9, 6.5, 0);              // main vehicle gate, shut
+    leaf(46.3, 1.4, 0);               // dormitory wicket, shut
 }
 
 function buildCampusTreesAndFlora() {
@@ -1661,9 +1703,24 @@ function createStreetLight(x, y, z) {
 function buildVehicles() {
     for (const [x, z, m, r] of [[-41.5, 14, mats.carSilver, 0], [-27.5, 14, mats.carBlue, 0], [-38, 8.2, mats.carBeige, Math.PI], [-31, 8.2, mats.carDark, Math.PI],
                                 [-88, 6.8, mats.carWhite, Math.PI / 2], [-80, 6.8, mats.carSilver, Math.PI / 2], [62, 22.3, mats.carRed, -Math.PI / 2], [70, 22.3, mats.carWhite, -Math.PI / 2]]) createCar(x, z, m, r);
+    createLorry(-74, -53, Math.PI / 2);
     createCar(-38, 14, mats.carWhite, 0);
     createCar(-34.5, 14, mats.carRed, 0);
     createCar(-31, 14, mats.carDark, 0);
+}
+
+function createLorry(x, z, rotY) {
+    const g = new THREE.Group();
+    const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; g.add(m); };
+    add(new THREE.BoxGeometry(2.4, 2.5, 2.2), mats.carBlue, 0, 1.75, 3.1);              // cab
+    add(new THREE.BoxGeometry(2.2, 0.9, 0.06), mats.glass, 0, 2.4, 4.22);              // windscreen
+    add(new THREE.BoxGeometry(2.5, 2.9, 6.2), mats.whiteTrim, 0, 2.05, -1.2);          // box body
+    add(new THREE.BoxGeometry(2.3, 0.3, 8.6), mats.graphiteBlack, 0, 0.55, 0);         // chassis
+    const wGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.35, 14).rotateZ(Math.PI / 2);
+    for (const wx of [-1.1, 1.1]) for (const wz of [3.1, -1.6, -3.0]) add(wGeo, mats.graphiteBlack, wx, 0.5, wz);
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    scene.add(g);
 }
 
 const carParts = {};
@@ -1893,6 +1950,7 @@ function applyEnvironment() {
     streetLights.forEach(l => { l.intensity = 2.6 * night; });
     mats.signLetter.emissive.setHex(0xffffff).multiplyScalar(0.85 * night);
     mats.signHeart.emissive.setHex(0xff1a1a).multiplyScalar(0.6 * night);
+    mats.canopyText.emissive.setHex(0xffffff).multiplyScalar(2.2 * night);
     mats.headlight.emissive.setHex(0xfff6d5).multiplyScalar(night);
     mats.taillight.emissive.setHex(0xff2020).multiplyScalar(0.2 + 0.8 * night);
     neighborMaterials.forEach(m => { m.emissive.setHex(0xffd49a).multiplyScalar(night * (late < 1 ? 0.35 : 0.9)); });
@@ -2251,8 +2309,8 @@ function buildLife() {
     const routes = [
         [[30, 21], [-8, 22], [-40, 22], [-45, 12], [-45, 5.5]],       // dormitory <-> main entrance
         [[55, 21], [-3.5, 22], [-15, 21], [-18, 20.5]],               // dormitory <-> block 2
-        [[-45, 5.5], [-47.6, 14], [-47.6, 47.5], [-20, 47.8], [-9, 48]], // school -> out through the gate -> bus stop
-        [[47, 21], [47, 47.5], [51.5, 47.5], [51.5, 86.2], [70, 86.2]], // dormitory -> east gate -> zebra -> across the avenue
+        [[-45, 5.5], [-47.6, 14], [-49, 40], [-51.6, 43], [-51.6, 47.5], [-20, 47.8], [-9, 48]], // school -> main wicket -> bus stop
+        [[47, 21], [-44, 22.3], [-49, 40], [-51.6, 43], [-51.6, 47.5], [51.5, 47.5], [51.5, 86.2], [70, 86.2]], // dormitory -> main wicket -> zebra -> across the avenue
         [[60, 22], [-3.5, 22], [-3.5, 0], [27, 0], [27, -7]],         // dormitory <-> football pitch
         [[-64, 14], [-82, 14], [-82, 28], [-64, 28], [-64, 14]],      // park around the gazebo
         [[-200, 47.6], [200, 47.6]],                                  // pavement along the avenue
