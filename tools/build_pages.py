@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the static HTML pages (shared header/footer). Edit content here, then run: python3 tools/build_pages.py"""
-import os, html
+import os, html, re, hashlib
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 NAV = [('index.html', 'Басты бет'), ('about.html', 'Лицей туралы'), ('life.html', 'Мектеп өмірі'),
@@ -105,9 +105,16 @@ CTA = '''<section class="section">
 </section>
 '''
 
+def bust(page):
+    # ?v=<file hash> on our own js/css so browsers fetch new versions after each deploy
+    def ver(m):
+        with open(os.path.join(OUT, m.group(2)), 'rb') as f:
+            return m.group(1) + m.group(2) + '?v=' + hashlib.md5(f.read()).hexdigest()[:8] + '"'
+    return re.sub(r'((?:src|href)=")((?:js|css)/[\w.-]+\.(?:js|css))"', ver, page)
+
 def write(name, body, title, desc, extra_head='', scripts=''):
     with open(os.path.join(OUT, name), 'w') as f:
-        f.write(head(title, desc, extra_head) + '<main id="main">\n' + body + '</main>\n' + FOOT + scripts + '</body>\n</html>\n')
+        f.write(bust(head(title, desc, extra_head) + '<main id="main">\n' + body + '</main>\n' + FOOT + scripts + '</body>\n</html>\n'))
 
 # ---------------------------------------------------------------- data
 LEADERS = [
