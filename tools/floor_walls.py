@@ -20,18 +20,27 @@ ORDER = ['block1', 'addition', 'block2']
 SHARED = {'block1': 'E', 'addition': 'WE', 'block2': 'W'}
 SHARED_Z = {'block2': (-12.5, 7.5)}
 # hand fixes from the school, per floor/building, rects in metres [x0, z0, x1, z1]:
-#   open = take the wall away (the room keeps its own label), wall = add a wall,
+#   open = take the wall away (the room keeps its own label), merge = take it away and join the rooms, wall = add a wall,
 #   door = cut a doorway with a leaf, nodoor = shut a traced doorway with wall
 EDITS = {
-    1: {'block1': {'open': [[12.3, 6.6, 13.4, 9.7]],                 # T116 wash area: open to the hall
-                   'nodoor': [[9.4, 6.2, 10.3, 6.8]]},
+    1: {'block1': {'open': [[3.0, -9.6, 3.8, -4.1]],                  # T106 wash area: open to the hall, no door
+                   'merge': [[7.3, -0.2, 12.3, 0.7], [10.2, 2.9, 12.3, 4.0]]},   # T109+T112+T114: one cloakroom
         'block2': {'wall': [[2.8, -11.8, 3.0, -9.1]],                  # T128 split: toilet / deputy's office
                    'open': [[3.0, -12.3, 6.2, -11.6]],
                    'nodoor': [[0.6, -12.1, 1.6, -11.5]],
                    'door': [[-1.0, -10.9, 0.6, -10.0]]}},
+    2: {'block2': {'merge': [[0.2, -11.4, 2.8, -9.6], [0.6, 5.9, 6.2, 6.7]],   # T223+T224: one teachers' room
+                   'wall': [[2.8, -12.6, 3.0, -8.8], [0.0, -12.6, 3.0, -12.4]],
+                   'door': [[-1.3, -11.3, 0.3, -10.4]]}},
+    3: {'block2': {'merge': [[0.2, -11.4, 2.8, -9.6]],                # staff toilet in the corner of the classroom
+                   'wall': [[2.8, -12.6, 3.0, -8.8], [0.0, -12.6, 3.0, -12.4]],
+                   'door': [[-1.3, -11.3, 0.3, -10.4]]}},
+    4: {'block2': {'merge': [[0.2, -11.4, 2.8, -9.6]],                # staff toilet in the corner of the classroom
+                   'wall': [[2.8, -12.6, 3.0, -8.8], [0.0, -12.6, 3.0, -12.4]],
+                   'door': [[-1.3, -11.3, 0.3, -10.4]]}},
 }
 # temporary number held by the room at this point, so hand fixes do not renumber the others
-PIN = {'T128': (1.2, -10.5)}
+PIN = {'T128': (1.2, -10.5), 'T230': (1.5, -10.5), 'T313': (1.5, -10.5), 'T415': (1.5, -10.5)}
 # floor -> building -> plan corners TL, TR, BR, BL (pixels)
 CORNERS = {
     1: {'block1': [(45, 333), (797, 343), (797, 627), (42, 617)],
@@ -179,18 +188,21 @@ for f, blds in CORNERS.items():
                            slice(max(0, int((r[0] + W / 2) * RES)), int((r[2] + W / 2) * RES)))
         hit = lambda dr, r: dr[0] < r[2] and dr[0] + dr[2] > r[0] and dr[1] < r[3] and dr[1] + dr[3] > r[1]
         room_walls = np.zeros_like(closed)
-        for r in ed.get('open', []):
+        room_clear = np.zeros_like(closed)
+        for r in ed.get('open', []) + ed.get('merge', []):
             closed[cells(r)] = False
+        for r in ed.get('merge', []):
+            room_clear[cells(r)] = True
         for r in ed.get('wall', []) + ed.get('nodoor', []):
             closed[cells(r)] = room_walls[cells(r)] = True
-        doors = [dr for dr in doors if not any(hit(dr, r) for r in ed.get('nodoor', []))]
+        doors = [dr for dr in doors if not any(hit(dr, r) for r in ed.get('nodoor', []) + ed.get('open', []) + ed.get('merge', []))]
         for r in ed.get('door', []):
             closed[cells(r)] = False
             doors.append([r[0], r[1], round(r[2] - r[0], 2), round(r[3] - r[1], 2)])
         walls += [to_m(*r, W, D) for r in rects(closed)]
 
         # rooms: what is left between the walls
-        solid = shut | m | room_walls
+        solid = ((shut | m) & ~room_clear) | room_walls
         solid[:BAND, :] = solid[-BAND:, :] = True
         solid[:, :BAND] = solid[:, -BAND:] = True
         rooms = []
@@ -208,7 +220,14 @@ for f, blds in CORNERS.items():
                 if 'id' not in r and (int((pz + D / 2) * RES), int((px + W / 2) * RES)) in r['cells'] and \
                         all(q.get('id') != rid for q in rooms):
                     r['id'] = rid
-        for r in rooms:
+        for r in rooms:                                # floor grid, 0.5 m cells, for placing furniture
+            cy = np.array([c[0] for c in r['cells']]) // 5; cx = np.array([c[1] for c in r['cells']]) // 5
+            gx0, gz0, gw, gh = cx.min(), cy.min(), cx.max() - cx.min() + 1, cy.max() - cy.min() + 1
+            cnt = np.zeros((gh, gw), int)
+            np.add.at(cnt, (cy - gz0, cx - gx0), 1)
+            bits = ''.join('1' if v > 12 else '0' for v in (cnt.ravel()))
+            bits += '0' * (-len(bits) % 4)
+            r['g'] = [round(gx0 * 0.5 - W / 2, 2), round(gz0 * 0.5 - D / 2, 2), int(gw), format(int(bits, 2), 'x').zfill(len(bits) // 4)]
             del r['cells']
         floors.setdefault(f, {})[name] = {'walls': walls, 'windows': windows, 'doors': doors, 'rooms': rooms}
         names.append(name)
@@ -230,5 +249,6 @@ for f, blds in CORNERS.items():
 with open('js/floors.js', 'w') as fh:
     fh.write('// Rooms per floor, traced from the cadastral floor plans by tools/floor_walls.py.\n')
     fh.write('// floor -> building -> walls/windows/doors as [x, z, width, depth] (metres from the building centre,\n')
-    fh.write('// top-left corner; windows add the side N/E/S/W) and rooms {id, x, z, area}.\n')
+    fh.write('// top-left corner; windows add the side N/E/S/W) and rooms {id, x, z, area, g}: g = [x0, z0, columns, hex]\n')
+    fh.write('// is the room floor on a 0.5 m grid, one bit per cell, row by row from (x0, z0).\n')
     fh.write('window.BIL_FLOORS = ' + json.dumps(floors, separators=(',', ':')) + ';\n')
