@@ -228,3 +228,14 @@ a.card-img:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 .lightbox:not([open]) { display: none; }
+
+/* walk-through page */
+.walk .walk-help { position: absolute; left: 16px; bottom: 16px; z-index: 3; max-width: 380px; margin: 0; padding: 10px 14px; border-radius: 12px; font-size: .85rem; }
+.walk-pad { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: grid; grid-template: repeat(2, 52px) / repeat(3, 52px); gap: 6px; }
+.walk-pad button { border: 0; border-radius: 12px; background: rgba(15, 23, 42, .55); color: #fff; font-size: 1.2rem; touch-action: none; user-select: none; }
+.walk-pad [data-walk="f"] { grid-area: 1 / 2; }
+.walk-pad [data-walk="l"] { grid-area: 2 / 1; }
+.walk-pad [data-walk="b"] { grid-area: 2 / 2; }
+.walk-pad [data-walk="r"] { grid-area: 2 / 3; }
+@media (pointer: fine) { .walk-pad { display: none; } }
+@media (max-width: 700px) { .walk .walk-help { display: none; } .walk #campus-canvas { height: 75svh; } }

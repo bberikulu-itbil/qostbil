@@ -220,7 +220,14 @@ for f, blds in CORNERS.items():
                 if 'id' not in r and (int((pz + D / 2) * RES), int((px + W / 2) * RES)) in r['cells'] and \
                         all(q.get('id') != rid for q in rooms):
                     r['id'] = rid
-        for r in rooms:
+        for r in rooms:                                # floor grid, 0.5 m cells, for placing furniture
+            cy = np.array([c[0] for c in r['cells']]) // 5; cx = np.array([c[1] for c in r['cells']]) // 5
+            gx0, gz0, gw, gh = cx.min(), cy.min(), cx.max() - cx.min() + 1, cy.max() - cy.min() + 1
+            cnt = np.zeros((gh, gw), int)
+            np.add.at(cnt, (cy - gz0, cx - gx0), 1)
+            bits = ''.join('1' if v > 12 else '0' for v in (cnt.ravel()))
+            bits += '0' * (-len(bits) % 4)
+            r['g'] = [round(gx0 * 0.5 - W / 2, 2), round(gz0 * 0.5 - D / 2, 2), int(gw), format(int(bits, 2), 'x').zfill(len(bits) // 4)]
             del r['cells']
         floors.setdefault(f, {})[name] = {'walls': walls, 'windows': windows, 'doors': doors, 'rooms': rooms}
         names.append(name)
@@ -242,5 +249,6 @@ for f, blds in CORNERS.items():
 with open('js/floors.js', 'w') as fh:
     fh.write('// Rooms per floor, traced from the cadastral floor plans by tools/floor_walls.py.\n')
     fh.write('// floor -> building -> walls/windows/doors as [x, z, width, depth] (metres from the building centre,\n')
-    fh.write('// top-left corner; windows add the side N/E/S/W) and rooms {id, x, z, area}.\n')
+    fh.write('// top-left corner; windows add the side N/E/S/W) and rooms {id, x, z, area, g}: g = [x0, z0, columns, hex]\n')
+    fh.write('// is the room floor on a 0.5 m grid, one bit per cell, row by row from (x0, z0).\n')
     fh.write('window.BIL_FLOORS = ' + json.dumps(floors, separators=(',', ':')) + ';\n')

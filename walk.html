@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мектеп ішінде жүру — Білім-Инновация лицейі</title>
+  <meta name="description" content="Лицей ғимаратының ішінде бірінші тұлғадан жүріп, кабинеттерді аралаңыз.">
+  <meta property="og:title" content="Мектеп ішінде жүру — Білім-Инновация лицейі">
+  <meta property="og:description" content="Лицей ғимаратының ішінде бірінші тұлғадан жүріп, кабинеттерді аралаңыз.">
+  <meta property="og:image" content="images/gallery/school.jpg">
+  <meta name="theme-color" content="#1b1e25">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Мазмұнға өту</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">
+      <span class="brand-badge"><img src="images/logo.png" alt=""></span>
+      <span><span class="brand-name">Білім-Инновация</span><br><span class="brand-city">Лицей-интернаты · Қостанай</span></span>
+    </a>
+    <button class="nav-toggle" aria-label="Мәзір" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+    <ul class="nav" id="nav">
+      <li><a href="index.html">Басты бет</a></li>
+      <li><a href="about.html">Лицей туралы</a></li>
+      <li><a href="life.html">Мектеп өмірі</a></li>
+      <li><a href="teachers.html">Ұстаздар</a></li>
+      <li><a href="gallery.html">Галерея</a></li>
+      <li><a href="contacts.html">Байланыс</a></li>
+      <li><a class="nav-cta" href="admission.html">Түсу</a></li>
+    </ul>
+  </div>
+</header>
+<main id="main">
+<section class="campus walk" aria-label="Мектеп ішінде жүру">
+  <div id="campus-canvas"></div>
+  <div class="campus-toolbar">
+    <a class="chip glass" href="index.html">‹ Аумаққа оралу</a>
+    <span class="chip glass" id="walk-where" aria-live="polite">1-қабат</span>
+  </div>
+  <p class="walk-help glass">Жүру: W A S D немесе көрсеткілер, жүгіру: Shift. Айналып қарау: суретті басып, тінтуірді жылжытыңыз (Esc шығады). Баспалдақпен жоғары-төмен көтеріле аласыз.</p>
+  <div class="walk-pad" aria-label="Жүру батырмалары">
+    <button type="button" data-walk="f" aria-label="Алға">▲</button>
+    <button type="button" data-walk="l" aria-label="Солға">◀</button>
+    <button type="button" data-walk="b" aria-label="Артқа">▼</button>
+    <button type="button" data-walk="r" aria-label="Оңға">▶</button>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="index.html">
+          <span class="brand-badge"><img src="images/logo.png" alt=""></span>
+          <span><span class="brand-name">Білім-Инновация</span><br><span class="brand-city">Лицей-интернаты · Қостанай</span></span>
+        </a>
+        <p>Ортақ жарқын болашақ үшін сапалы білім және саналы тәрбие.</p>
+      </div>
+      <div>
+        <h4>Сайт</h4>
+        <ul>
+          <li><a href="about.html">Лицей туралы</a></li>
+          <li><a href="life.html">Мектеп өмірі</a></li>
+          <li><a href="teachers.html">Ұстаздар</a></li>
+          <li><a href="admission.html">Түсу</a></li>
+          <li><a href="gallery.html">Галерея</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Байланыс</h4>
+        <ul>
+          <li><a href="https://2gis.kz/kostanaj/firm/70000001035018317" target="_blank" rel="noopener">Қостанай қ., Қобыланды батыр даңғылы, 31</a></li>
+          <li><a href="tel:+77066004546">+7 706 600 45 46</a></li>
+          <li>Дс–Жм: 09:00–18:00</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Әлеуметтік желі</h4>
+        <ul>
+          <li><a href="https://www.instagram.com/bil.qostanay/" target="_blank" rel="noopener">Instagram · @bil.qostanay</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom"><span>© <span data-year>2026</span> Білім-Инновация лицей-интернаты, Қостанай</span><span>«Білім-Инновация» ХҚҚ</span></div>
+  </div>
+</footer>
+<script src="js/main.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="js/floors.js"></script>
+<script src="js/room-names.js"></script>
+<script src="js/campus.js"></script>
+<script>BILCampus.init(document.getElementById("campus-canvas"), { walk: true });</script>
+</body>
+</html>
